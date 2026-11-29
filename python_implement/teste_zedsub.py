@@ -4,7 +4,7 @@ from ZedSub import ZedSub
 def main():
     #1: Criar o ZedSub (o construtor pode levantar ConnectionError: como tratas?)
     try:
-        zed = ZedSub(usar_body_tracking=True)
+        zed = ZedSub()
     except ConnectionError as e:
         print(f"Não foi possível inicializar: {e}")
         return

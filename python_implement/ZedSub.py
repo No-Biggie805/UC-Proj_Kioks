@@ -35,7 +35,7 @@ class ZedSub:
     TOLERANCIA_M = 0.5
     N_CONFIRMACAO = 15
     
-    def __init__(self, camera_resolution=sl.RESOLUTION.HD720, fps=60, usar_body_tracking=False):
+    def __init__(self, camera_resolution=sl.RESOLUTION.HD720, fps=60):
         self.zed = sl.Camera() 
         self.lock = threading.Lock()
         self.rejeitadas_seguidas = 0
@@ -104,7 +104,7 @@ class ZedSub:
         self.ultimo_frame = None
         self.ultimo_frame_depth = None
         self.numero_tentativa = 1
-        self.usar_body_tracking = usar_body_tracking #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
+        self.usar_body_tracking = True #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
         self.ultimo_kp = None
 
         # Tarefa de fundo para não bloquear o input() da thread principal
@@ -147,13 +147,13 @@ class ZedSub:
                 frame_copia_depth = frame_depth.copy()
                 
                 #Para o body tracking (TEMPORARIO, DEPOIS VAI DEPENDER NUMA FLAG PARA O 3.2)
+                kp_copia = None #cópia é criado localmente antes de tudo
                 if self.usar_body_tracking:
                     t_antes_retrive = time.perf_counter()
                     grab_body_status = self.zed.retrieve_bodies(bodies, body_runtime_parameters)
                     t_depois_retrieve = time.perf_counter()
                     retrieve_ms = (t_depois_retrieve - t_antes_retrive)*1000
                     
-                    kp_copy = None #cópia é criado localmente antes de tudo
                     #Só pode ser cópia do keypoint se n_corpos > 0:
                     #Body status ou bodies, não sei se isto ainda fica aqui.. mas é util para debug
                     if grab_body_status == sl.ERROR_CODE.SUCCESS:
@@ -185,7 +185,7 @@ class ZedSub:
                     self.ultimo_frame = frame_copia
                     self.ultimo_frame_depth = frame_copia_depth
                     #Agora passar a cópia dos keypoints, mais barato até que passar frames!! 
-                    self.ultimo_kp = kp_copy
+                    self.ultimo_kp = kp_copia
                 
             if self.a_gravar: #Se for verdadeiro
                 # 1 -> grab() -> se sucesso
