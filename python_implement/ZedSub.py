@@ -17,6 +17,7 @@ import time
 import math
 import csv
 import pyzed.sl as sl
+import numpy as np
 
 """
 ALTERAÇÕES DO BLOCO C -- A partir do bloco C o código irá tomar um rumo diferente. Aqui irá ser aplicado o uso de
@@ -34,7 +35,7 @@ class ZedSub:
     TOLERANCIA_M = 0.5
     N_CONFIRMACAO = 15
     
-    def __init__(self, camera_resolution=sl.RESOLUTION.HD720, fps=60):
+    def __init__(self, camera_resolution=sl.RESOLUTION.HD720, fps=60, usar_body_tracking=False):
         self.zed = sl.Camera() 
         self.lock = threading.Lock()
         self.rejeitadas_seguidas = 0
@@ -58,6 +59,37 @@ class ZedSub:
             raise ConnectionError(f"Erro ao abrir a câmara: {repr(self.status)}") # Este erro vai parecer um erro de prompt, mas é mesmo de conecção
             # return
 
+        #Primeira abordagem será direta a correr, depois no passo 3.2 isto pode mudar, ou isso será só na ativação
+        #1º: positional tracking
+        tracking_parameters = sl.PositionalTrackingParameters()
+        t_antes_pt = time.perf_counter()
+        positional_status = self.zed.enable_positional_tracking(tracking_parameters)
+        t_depois_pt = time.perf_counter()
+        pt_ms = (t_depois_pt - t_antes_pt)
+
+        if positional_status > sl.ERROR_CODE.SUCCESS:
+            #Isto se aplica nestes 3 casos, mas assim basicamente agora o servidor.py recebe o erro
+            self.zed.close()
+            raise ConnectionError(f"Erro ao abrir parâmetros da posição: {positional_status}")
+
+        #2º: Body tracking
+        body_params = sl.BodyTrackingParameters()
+        #exemplo ->body params: tem a classe BODY_TRACKING_MODEL e membro HUMAN_BODY_FAST
+        body_params.detection_model = sl.BODY_TRACKING_MODEL.HUMAN_BODY_FAST
+        body_params.body_format = sl.BODY_FORMAT.BODY_18
+        #Atribuir estado apesar de já ser atribuida, para ficar igual aos outros.
+        body_params.enable_tracking = True
+
+        t_antes_bt = time.perf_counter()
+        body_enable_status = self.zed.enable_body_tracking(body_params)
+        t_depois_bt = time.perf_counter()
+        bt_ms = (t_depois_bt - t_antes_bt)
+
+        if body_enable_status > sl.ERROR_CODE.SUCCESS:
+            self.zed.close()
+            raise ConnectionError(f"Erro ao abrir body params: {body_enable_status}")
+        
+        print(f"Tempo de inicio - positional tracking: {pt_ms} | body tracking: {bt_ms}")
         print("Câmara ZED aberta com sucesso!")
         print(f"Versão do SDK: {self.zed.get_sdk_version()}")
 
@@ -72,6 +104,8 @@ class ZedSub:
         self.ultimo_frame = None
         self.ultimo_frame_depth = None
         self.numero_tentativa = 1
+        self.usar_body_tracking = usar_body_tracking #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
+        self.ultimo_kp = None
 
         # Tarefa de fundo para não bloquear o input() da thread principal
         self.thread = threading.Thread(target=self._read_loop, daemon=True)
@@ -83,31 +117,76 @@ class ZedSub:
         image = sl.Mat()
         image_depth = sl.Mat()
         runtime_parameters = sl.RuntimeParameters()
+        
+        #Ativar body tracking 
+        bodies = sl.Bodies()
+        body_runtime_parameters = sl.BodyTrackingRuntimeParameters()
+
+        #Pré 3.2 — Verificar se grab e retrieve estão ok
+        lista_duracoes = []
+        grab_ms = None
+        retrieve_ms = None
+        N=10
 
         while self.running:
+            t_antes_grab = time.perf_counter()
             grab_status = self.zed.grab(runtime_parameters)
+            t_depois_grab = time.perf_counter()
+            grab_ms = (t_depois_grab - t_antes_grab) * 1000
+
             if (grab_status == sl.ERROR_CODE.SUCCESS):
                 # Agora para buscar a imagem, parecido com o depth
                 self.zed.retrieve_image(image, sl.VIEW.LEFT)
                 frame = image.get_data()
                 #incializar a cópia do frame fora do with lock. Mais rápido do que se for dentro.
                 frame_copia = frame.copy()
-                #criando um self.lock novo para não congelar com os if/elses todos.
-                # with self.lock:
-                #     #guardar o frame com cópia já feita, dentro do lock devido à partilha do array.
-                #     self.ultimo_frame = frame_copia
             
                 #Integrar o mesmo para imagem de profundidade
                 self.zed.retrieve_image(image_depth, sl.VIEW.DEPTH)
                 frame_depth = image_depth.get_data() 
                 frame_copia_depth = frame_depth.copy()
-
+                
+                #Para o body tracking (TEMPORARIO, DEPOIS VAI DEPENDER NUMA FLAG PARA O 3.2)
+                if self.usar_body_tracking:
+                    t_antes_retrive = time.perf_counter()
+                    grab_body_status = self.zed.retrieve_bodies(bodies, body_runtime_parameters)
+                    t_depois_retrieve = time.perf_counter()
+                    retrieve_ms = (t_depois_retrieve - t_antes_retrive)*1000
+                    
+                    kp_copy = None #cópia é criado localmente antes de tudo
+                    #Só pode ser cópia do keypoint se n_corpos > 0:
+                    #Body status ou bodies, não sei se isto ainda fica aqui.. mas é util para debug
+                    if grab_body_status == sl.ERROR_CODE.SUCCESS:
+                        n_corpos = len(bodies.body_list)
+                        #Vou então a condição, para prosseguir..
+                        if n_corpos > 0:
+                            primeiro_corpo = bodies.body_list[0]
+                            kp = primeiro_corpo.keypoint
+                            n_validos = np.isfinite(kp).all(axis=1).sum()
+                            print("num_corpos:", n_corpos, "id:", primeiro_corpo.id, "keypoints válidos:", n_validos)
+                            #n_corpos: Significa o numero de corpos identificados.
+                            #id: Identificação do corpo, o body_tracking manteve o corpo seguido do início até ao fim
+                            #keypoints: São os pontos que o body_tracking conta no corpo
+                            
+                            #Fazer a cópia, aqui! Faz a cópia do keypoint do primeiro corpo
+                            kp_copia = kp.copy() #kp tem essa informação: keypoint do primeiro corpo
+                    else:
+                        print("Erro em retrieve bodies")
+                #Append fora do if flag, quando os tempos do grab e retrieve ambos estão fora.
+                #Cada elemento será um dicionário (Lista de dicionários)
+                if len(lista_duracoes) < N:
+                    lista_duracoes.append({"tg": grab_ms, "tr": retrieve_ms})
+                    if len(lista_duracoes) == N:
+                        print(f"Valores da lista: {lista_duracoes}")
+                
                 #criando um self.lock novo para não congelar com os if/elses todos.
                 #Lock vai fazer atribuir a cópia do frame RGB e de depth de uma vez só, para virem do mesmo **grab**. Se fossem separados uma thread veria frame novo e outro o antigo.
                 with self.lock: 
                     self.ultimo_frame = frame_copia
                     self.ultimo_frame_depth = frame_copia_depth
-
+                    #Agora passar a cópia dos keypoints, mais barato até que passar frames!! 
+                    self.ultimo_kp = kp_copy
+                
             if self.a_gravar: #Se for verdadeiro
                 # 1 -> grab() -> se sucesso
                 # 2 - grab, busca valores para guardar no mapa e assim..
@@ -243,6 +322,20 @@ class ZedSub:
         # Fazer o join, espera 1s para a thread fechar
         self.thread.join(timeout=1)
         # ainda falta ajustar o guardar para quando sai do programa
+        #sair do body tracking:
+        if self.usar_body_tracking == True:
+            t_antes_pt = time.perf_counter()
+            self.zed.disable_body_tracking()
+            t_depois_pt = time.perf_counter()
+            pt_ms = (t_depois_pt - t_antes_pt)
+
+            t_antes_bt = time.perf_counter()
+            self.zed.disable_positional_tracking()
+            t_depois_bt = time.perf_counter()
+            bt_ms = (t_depois_bt - t_antes_bt)
+            
+            print(f"Tempo de fecho - positional tracking: {pt_ms} | body tracking: {bt_ms}")
+        
         self.zed.close()
         # 4. Fechar de forma limpa
         print("Câmara fechada com segurança.")
@@ -308,6 +401,9 @@ class ZedSub:
     def get_ultimo_frame_depth(self):
         return self.ultimo_frame_depth
     #No entanto se o getter tiver de devolver como um par consistente (ou ao mesmo tempo). Aí teria de usar um lock.
+
+    def get_ultimo_kp(self):
+        return self.ultimo_kp 
 
 
 # def main():
