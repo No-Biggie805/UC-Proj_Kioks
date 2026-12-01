@@ -26,6 +26,7 @@ import contextlib
 import io
 import time
 from contextlib import asynccontextmanager
+import numpy as np
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from PIL import Image
@@ -180,6 +181,20 @@ def mensagem_amostra(tipo, amostra):
         "aceleracao": round(amostra["aceleracao"], 3),
     }
 
+def mensagem_pose(kp):
+    """kp: array (18, 3) float32 (m, referencial da câmara). Devolve o dict da mensagem 'pose'."""
+    validos = np.isfinite(kp).all(axis=1)
+    keypoints = []
+    for i in range(18):
+        if validos[i]:
+            #float() ANTES de round(): o round() sozinho deixa o numpy.float32
+            keypoints.append([round(float(c), 3) for c in kp[i]])
+        else:
+            keypoints.append(None) #vira 'null' no json
+    return{
+       "tipo":"pose",
+       "keypoints":keypoints
+    }
 
 async def emissor(app):
     """Envia camara sempre; lidar e zed só em a_gravar. Tudo a CADENCIA_HZ."""
