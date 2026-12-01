@@ -193,7 +193,7 @@ class GravadorZed:
             print(f"Condição do atributo usar_body_tracking={self.usar_body_tracking} | frames usados: {len(self.lista_duracoes)}")
 
             #aplicar dados estatísticos
-            #1 — Média e quantiz do grab:
+            #1 — Média do grab:
             #Fazendo um list comprehension
             tg_valores = [duracao["tg"] for duracao in self.lista_duracoes]
             if tg_valores:
