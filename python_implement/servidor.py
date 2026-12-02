@@ -183,6 +183,9 @@ def mensagem_amostra(tipo, amostra):
 
 def mensagem_pose(kp):
     """kp: array (18, 3) float32 (m, referencial da câmara). Devolve o dict da mensagem 'pose'."""
+    if kp is None:
+        return {"tipo": "pose", "keypoints": None}
+        
     validos = np.isfinite(kp).all(axis=1)
     keypoints = []
     for i in range(18):
@@ -201,6 +204,9 @@ async def emissor(app):
     periodo = 1 / CADENCIA_HZ
     proximo = time.monotonic()
     ultimo_t = {"lidar": None, "zed": None}   # evita reenviar a mesma amostra se o sensor parar
+
+    #flag que registado o estado do corpo, body tracking shenanigans..
+    havia_corpo = False
 
     while True:
         orq = app.state.orq
@@ -225,6 +231,11 @@ async def emissor(app):
             #WIP: adicionar obtenção dos kp's
             if kp_atual is not None:
                 mensagens.append(mensagem_pose(kp_atual))
+                #ficando com a mensagem da pose, a flag ativa
+                havia_corpo = True
+            elif havia_corpo: #
+                mensagens.append(mensagem_pose(kp_atual))
+                havia_corpo = False
 
             if orq.estado == "a_gravar":
                 for tipo, sub in (("lidar", orq.lidar), ("zed", orq.zed)):

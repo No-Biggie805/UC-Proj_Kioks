@@ -21,7 +21,8 @@ async def ouvir(ws):
     async for texto in ws:
         mensagem = json.loads(texto)
         tipo = mensagem["tipo"]
-        if tipo in ("estado", "resultado_final"):
+        # if tipo in ("estado", "resultado_final"):
+        if tipo in ("estado", "resultado_final") or (tipo == "pose" and mensagem["keypoints"] is None):
             print(mensagem)
             continue
         contagem[tipo] = contagem.get(tipo, 0) + 1
