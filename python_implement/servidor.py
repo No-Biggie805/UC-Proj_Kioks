@@ -211,6 +211,8 @@ async def emissor(app):
 
             frame = orq.zed.get_ultimo_frame()
             frame_depth = orq.zed.get_ultimo_frame_depth()
+            kp_atual = orq.zed.get_ultimo_kp()
+            
             if frame is not None:              # None até a câmara entregar o 1.º frame
                 imagem = await asyncio.to_thread(codificar_frame, frame)
                 mensagens.append({"tipo": "camara", "format": FORMATO_IMAGEM, "imagem_base64": imagem})
@@ -219,6 +221,10 @@ async def emissor(app):
             if frame_depth is not None:              # None até a câmara entregar o 1.º frame
                 imagem_depth = await asyncio.to_thread(codificar_frame, frame_depth)
                 mensagens.append({"tipo": "camara_profundidade", "format": FORMATO_IMAGEM, "imagem_base64": imagem_depth})
+
+            #WIP: adicionar obtenção dos kp's
+            if kp_atual is not None:
+                mensagens.append(mensagem_pose(kp_atual))
 
             if orq.estado == "a_gravar":
                 for tipo, sub in (("lidar", orq.lidar), ("zed", orq.zed)):
