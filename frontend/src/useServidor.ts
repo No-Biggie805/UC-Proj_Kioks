@@ -4,6 +4,7 @@ import type {
   Comando,
   EstadoLigacao,
   MensagemEstado,
+  MensagemPose,
   MensagemResultadoFinal,
   MensagemServidor,
   Series,
@@ -24,18 +25,31 @@ export function useServidor(
   const [estado, setEstado] = useState<MensagemEstado | null>(null)
   const [resultado, setResultado] = useState<MensagemResultadoFinal | null>(null)
   const [series, setSeries] = useState<Series>({ lidar: [], zed: [] })
+  const [pose, setPose] = useState<MensagemPose | null>(null)
   const [temImagem, setTemImagem] = useState(false)
   const [temImagemProfundidade, setTemImagemProfundidade] = useState(false)
 
   const wsRef = useRef<WebSocket | null>(null)
   const seriesRef = useRef<Series>({ lidar: [], zed: [] })
   const desenhoAgendado = useRef<number | null>(null)
+  // Só interessa a última pose: não há histórico.
+  const poseRef = useRef<MensagemPose | null>(null)
+  const poseAgendada = useRef<number | null>(null)
 
   const agendarDesenho = useCallback(() => {
     if (desenhoAgendado.current !== null) return
     desenhoAgendado.current = window.setTimeout(() => {
       desenhoAgendado.current = null
       setSeries({ lidar: seriesRef.current.lidar.slice(), zed: seriesRef.current.zed.slice() })
+    }, INTERVALO_DESENHO_MS)
+  }, [])
+
+  // A pose chega a ~30 Hz; também só é redesenhada 10x por segundo.
+  const agendarPose = useCallback(() => {
+    if (poseAgendada.current !== null) return
+    poseAgendada.current = window.setTimeout(() => {
+      poseAgendada.current = null
+      setPose(poseRef.current)
     }, INTERVALO_DESENHO_MS)
   }, [])
 
@@ -72,6 +86,12 @@ export function useServidor(
             profundidadeRef.current.src = `data:image/${mensagem.format};base64,${mensagem.imagem_base64}`
           }
           setTemImagemProfundidade(true)
+          break
+
+        case 'pose':
+          // Guarda-se só a última pose; `keypoints: null` significa "sem corpo".
+          poseRef.current = mensagem
+          agendarPose()
           break
 
         case 'lidar':
@@ -128,6 +148,9 @@ export function useServidor(
         setEstado(null)
         setTemImagem(false)
         setTemImagemProfundidade(false)
+        // Sem ligação não há pose: o esqueleto apaga-se.
+        poseRef.current = null
+        setPose(null)
         tentativa += 1
         temporizador = window.setTimeout(ligar, Math.min(tentativa * 1000, ESPERA_MAXIMA_MS))
       }
@@ -142,10 +165,14 @@ export function useServidor(
         window.clearTimeout(desenhoAgendado.current)
         desenhoAgendado.current = null
       }
+      if (poseAgendada.current !== null) {
+        window.clearTimeout(poseAgendada.current)
+        poseAgendada.current = null
+      }
       wsRef.current?.close()
       wsRef.current = null
     }
-  }, [agendarDesenho, limparSeries, imagemRef, profundidadeRef])
+  }, [agendarDesenho, agendarPose, limparSeries, imagemRef, profundidadeRef])
 
   const enviar = useCallback((comando: Comando) => {
     const ws = wsRef.current
@@ -153,5 +180,5 @@ export function useServidor(
     ws.send(JSON.stringify(comando))
   }, [])
 
-  return { ligacao, estado, resultado, series, temImagem, temImagemProfundidade, enviar }
+  return { ligacao, estado, resultado, series, pose, temImagem, temImagemProfundidade, enviar }
 }

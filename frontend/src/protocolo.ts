@@ -33,6 +33,14 @@ export interface MensagemCamaraProfundidade {
   imagem_base64: string
 }
 
+// Esqueleto BODY_18: 18 pontos [x, y, z] em metros, com origem na lente
+// esquerda da ZED. Cada entrada é null se alguma coordenada não for finita.
+// "keypoints": null significa "sem corpo".
+export interface MensagemPose {
+  tipo: 'pose'
+  keypoints: ([number, number, number] | null)[] | null
+}
+
 export interface Amostra {
   t_s: number
   distancia_m: number
@@ -61,6 +69,7 @@ export type MensagemServidor =
   | MensagemEstado
   | MensagemCamara
   | MensagemCamaraProfundidade
+  | MensagemPose
   | MensagemAmostra
   | MensagemResultadoFinal
 

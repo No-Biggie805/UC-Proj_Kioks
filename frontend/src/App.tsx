@@ -6,13 +6,14 @@ import { CamaraPainel } from './componentes/CamaraPainel'
 import { EstadoTestePainel } from './componentes/EstadoTestePainel'
 import { Painel, PorImplementar } from './componentes/Painel'
 import { ComparacaoPainel, SensorPainel } from './componentes/PaineisGraficos'
+import { Pose3DPainel, VistaLateralPainel } from './componentes/PosePainel'
 import { ResultadoFinalPainel } from './componentes/ResultadoFinalPainel'
 import { ResultadosTempoRealPainel } from './componentes/ResultadosTempoRealPainel'
 
 export default function App() {
   const imagemRef = useRef<HTMLImageElement | null>(null)
   const profundidadeRef = useRef<HTMLImageElement | null>(null)
-  const { ligacao, estado, resultado, series, temImagem, temImagemProfundidade, enviar } =
+  const { ligacao, estado, resultado, series, pose, temImagem, temImagemProfundidade, enviar } =
     useServidor(imagemRef, profundidadeRef)
 
   const ultimaLidar = series.lidar[series.lidar.length - 1]
@@ -44,13 +45,13 @@ export default function App() {
 
           <div className="span-3">
             <Painel titulo="Pose 3D (ZED)">
-              <PorImplementar nota="Chega da ZED" />
+              <Pose3DPainel pose={pose} />
             </Painel>
           </div>
 
           <div className="span-3">
             <Painel titulo="Vista lateral (perfil)">
-              <PorImplementar nota="Chega da ZED" />
+              <VistaLateralPainel pose={pose} />
             </Painel>
           </div>
 
