@@ -1,5 +1,19 @@
 Ignora sempre a pasta `C_implement/` — não faz parte deste trabalho.
 
+## Comandos
+
+- `cd python_implement && source .venv/bin/activate`: ambiente Python
+- `QT_QPA_PLATFORM=xcb __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia uvicorn servidor:app --port 8000`: servidor WebSocket (sem `--reload`, 1 só worker: abre a ZED e a porta série uma única vez)
+- `python3 cliente_teste.py`: testa o servidor sem a página
+- `cd frontend && npm ci && npm run dev`: página (porta 5173); `npm run typecheck` verifica os tipos
+
+## Arquitetura
+
+- `python_implement/servidor.py`: FastAPI/WebSocket em `/ws`. O `Orquestrador` gere os estados `parado`/`a_gravar`/`terminado` e o `emissor` envia as mensagens a ~30 Hz.
+- `python_implement/LidarSub.py` (com `TF02_pro.py`, classe `MotorDados`) e `ZedSub.py`: leitura dos sensores, velocidade/aceleração e CSV.
+- `frontend/`: React + Vite + TypeScript. `protocolo.ts` define o contrato das mensagens; a página só desenha, não calcula nada.
+- `python_implement/deprecated/`, os `*.bak` e `ZED_2i-Camera/`: histórico, não é código ativo.
+
 ## Como trabalhar comigo
 
 - **Modo vibe-coded (desde 10/12/2026):** implementa as tarefas por completo, sem esqueletos `# ___` nem perguntas socráticas. Prazo da professora: final da semana de 14/12/2026.
