@@ -907,3 +907,30 @@ p {
   color: #94a3b8;
   font-size: 12px;
 }
+
+/* ---------- MUPI vertical (1080x1920): duas colunas ---------- */
+@media (min-width: 761px) and (max-width: 1200px) and (orientation: portrait) {
+  .span-5,
+  .span-6 {
+    grid-column: span 6;
+  }
+
+  /* DOM: 1 câmara, 2 profundidade, 3 pose, 4 lateral, 5 sensor, 6 estado,
+     7 trajetória, 8 comparação, 9 resultados tempo real, 10 resultado final.
+     Ordem visual: 1-5, 8, 6-7, 9-10. */
+  .grelha > div:nth-child(6),
+  .grelha > div:nth-child(7) {
+    order: 1;
+  }
+  
+  /* Pose e vista lateral: o SVG escala com a largura (viewBox 360x220);
+     limita-se a altura para a página caber em 1920 px com corpo detetado. */
+  .pose svg {
+    max-height: 210px;
+  }
+
+  .grelha > div:nth-child(9),
+  .grelha > div:nth-child(10) {
+    order: 2;
+  }
+}
