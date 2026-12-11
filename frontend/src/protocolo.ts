@@ -46,6 +46,9 @@ export interface Amostra {
   distancia_m: number
   velocidade: number
   aceleracao: number
+  // Só o LiDAR os envia; taxa_hz é null até haver amostras suficientes.
+  distancia_percorrida_m?: number
+  taxa_hz?: number | null
 }
 
 export interface MensagemAmostra extends Amostra {

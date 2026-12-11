@@ -6,6 +6,9 @@ from TF02_pro import MotorDados
 
 class LidarSub:
     # def __init__(self, root, frame_pai):
+    LIMIAR_PERCURSO_M = 0.10 #deslocamento mínimo (m) para contar como movimento; abaixo disto é ruído do sensor
+    N_TAXA = 30 #nº de amostras usadas para estimar a taxa de aquisição
+
     def __init__(self):
         # self.root = root
         self.lock = threading.Lock()
@@ -17,6 +20,9 @@ class LidarSub:
         self.t0 = None
         self.lista_temp = [] #Lista de dicionários, aqui onde começa o refactor
         self.a_gravar = False #flag que vai determinar o estado de gravação, para memória
+        
+        self.distancia_percorrida = 0.0 #soma dos deslocamentos acima do limiar, em m
+        self.y_ref = None #última distância contada; referência para o limiar
 
         # **Tarefa de fundo** para não bloquear o input() da thread principal
         self.thread = threading.Thread(target=self._read_loop, daemon=True)
@@ -39,7 +45,16 @@ class LidarSub:
                     acel = self._calcular_acel(agora, vel)
 
                     if self.a_gravar: #semelhante ao zedSub, força o programa a gravar exclusivamente quando a flag for verdadeiro
-                        self.lista_temp.append({"y":dist, "t":agora, "v":vel, "a":acel}) #Lista de dicionarios, cada chave y,t,v,a irá guardar um valor respectivo ao que foi calculado no ciclo atual
+                        # self.lista_temp.append({"y":dist, "t":agora, "v":vel, "a":acel}) #Lista de dicionarios, cada chave y,t,v,a irá guardar um valor respectivo ao que foi calculado no ciclo atual
+                        
+                        #Distância percorrida: só soma quando o deslocamento desde y_ref passa o limiar
+                        if self.y_ref is None:
+                            self.y_ref = dist
+                        elif abs(dist - self.y_ref) >= self.LIMIAR_PERCURSO_M:
+                            self.distancia_percorrida += abs(dist - self.y_ref)
+                            self.y_ref = dist
+                        self.lista_temp.append({"y":dist, "t":agora, "v":vel, "a":acel, "d":self.distancia_percorrida})
+
                         print("Valores LiDAR:"f"{dist:.2f} {vel:.2f} {acel:.2f}")#Devolve o (status e valor da distancia em cru)
             time.sleep(0.01)
 
@@ -109,8 +124,11 @@ class LidarSub:
             #Limpar a lista
             self.lista_temp.clear()
     
+    #Funções que vão dar ao servidor, igual ao zedSub, não esquecer que aqui é do LidarSub
     def iniciar_gravacao(self):
         with self.lock:
+            self.distancia_percorrida = 0.0
+            self.y_ref = None
             self.lista_temp.clear()
             self.t0 = time.time()
         self.a_gravar = True
@@ -126,8 +144,15 @@ class LidarSub:
             if not self.lista_temp:
                 return None
             u = self.lista_temp[-1]
+            #Taxa de aquisição: (N-1) intervalos a dividir pelo tempo que as últimas N amostras demoraram
+            taxa_hz = None
+            if len(self.lista_temp) >= self.N_TAXA:
+                p = self.lista_temp[-self.N_TAXA]
+                if u["t"] > p["t"]:
+                    taxa_hz = (self.N_TAXA - 1) / (u["t"] - p["t"])
             return {"t_s": u["t"] - self.t0, "distancia_m": u["y"],
-                    "velocidade": u["v"], "aceleracao": u["a"]}
+                    "velocidade": u["v"], "aceleracao": u["a"],
+                    "distancia_percorrida_m": u["d"], "taxa_hz": taxa_hz}
 
     def get_amostras(self):
         with self.lock:

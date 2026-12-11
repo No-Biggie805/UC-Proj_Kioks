@@ -71,6 +71,10 @@ def calcular_resultado_final(amostras_lidar):
     if len(amostras_lidar) >= 2:
         resultado["tempo_total_s"] = round(amostras_lidar[-1]["t"] - amostras_lidar[0]["t"], 3)
         resultado["velocidade_maxima"] = round(max(abs(a["v"]) for a in amostras_lidar), 3)
+        #Novos resultados devem mostrar na caixa do resultado final
+        resultado["distancia_total_m"] = round(amostras_lidar[-1]["d"], 3)
+        if resultado["tempo_total_s"] > 0:
+            resultado["velocidade_media"] = round(resultado["distancia_total_m"] / resultado["tempo_total_s"], 3)
     return resultado
 
 
@@ -110,6 +114,13 @@ class Orquestrador:
         return True
 
     def iniciar(self):
+        # # distancia_atual_m = self.lidar.sensor.get_distancia()/100
+        # distancia_atual_m = 10
+        # print(f"Distância_atual:{distancia_atual_m}m")
+        # if distancia_atual_m > self.distancia_alvo_m or distancia_atual_m < 0:
+        #     print(f"Distância_atual:{distancia_atual_m}m | Distancia alvo: {self.distancia_alvo_m} | Tolerancia: {0.3}")
+        #     return False #O iniciar é um bool e no caso da distância alvo, só continua se o mesmo for satisfeito
+
         if self.estado == "a_gravar":
             return False
         # estado parado, ou terminado com tentativa por guardar -> é descartada
@@ -173,13 +184,24 @@ def codificar_frame(frame):
 
 
 def mensagem_amostra(tipo, amostra):
-    return {
+    # return {
+    #     "tipo": tipo,                                    # "lidar" ou "zed"
+    #     "t_s": round(amostra["t_s"], 3),
+    #     "distancia_m": round(amostra["distancia_m"], 3),
+    #     "velocidade": round(amostra["velocidade"], 3),
+    #     "aceleracao": round(amostra["aceleracao"], 3),
+    # }
+    mensagem = {
         "tipo": tipo,                                    # "lidar" ou "zed"
         "t_s": round(amostra["t_s"], 3),
         "distancia_m": round(amostra["distancia_m"], 3),
         "velocidade": round(amostra["velocidade"], 3),
         "aceleracao": round(amostra["aceleracao"], 3),
     }
+    if tipo == "lidar":                                  # a ZED não envia estes dois campos
+        mensagem["distancia_percorrida_m"] = round(amostra["distancia_percorrida_m"], 3)
+        mensagem["taxa_hz"] = round(amostra["taxa_hz"], 1) if amostra["taxa_hz"] is not None else None
+    return mensagem
 
 def mensagem_pose(kp):
     """kp: array (18, 3) float32 (m, referencial da câmara). Devolve o dict da mensagem 'pose'."""

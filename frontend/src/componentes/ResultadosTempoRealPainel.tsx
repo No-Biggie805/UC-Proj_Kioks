@@ -7,7 +7,9 @@ interface Props {
 
 export function ResultadosTempoRealPainel({ amostra }: Props) {
   const itens: { rotulo: string; valor: string; porImplementar?: boolean }[] = [
-    { rotulo: 'Distância percorrida', valor: 'por implementar', porImplementar: true },
+    { rotulo: 'Distância percorrida',
+      valor: amostra?.distancia_percorrida_m !== undefined ? `${amostra.distancia_percorrida_m.toFixed(2)} m` : '—',
+    },
     {
       rotulo: 'Velocidade atual',
       valor: amostra ? `${amostra.velocidade.toFixed(2)} m/s` : '—',

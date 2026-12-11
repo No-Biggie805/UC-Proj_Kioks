@@ -25,8 +25,7 @@ function Metricas({ amostra }: { amostra: Amostra | undefined }) {
       </div>
       <div className="metrica">
         <span className="metrica-rotulo">Taxa de aquisição</span>
-        <strong className="metrica-valor metrica-valor--pi">—</strong>
-        <small className="metrica-nota">por implementar</small>
+        <strong className="metrica-valor">{valor(amostra?.taxa_hz ?? undefined, 0, 'Hz')}</strong>
       </div>
     </div>
   )
