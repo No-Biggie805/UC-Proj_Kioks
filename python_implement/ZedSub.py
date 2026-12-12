@@ -106,6 +106,7 @@ class ZedSub:
         self.numero_tentativa = 1
         self.usar_body_tracking = True #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
         self.ultimo_kp = None
+        self.lista_kp = [] #série dos tornozelos durante a gravação, para contar os passos no servidor.py
 
         # Tarefa de fundo para não bloquear o input() da thread principal
         self.thread = threading.Thread(target=self._read_loop, daemon=True)
@@ -128,11 +129,17 @@ class ZedSub:
         retrieve_ms = None
         N=10
 
+        ultimo_status_grab = sl.ERROR_CODE.SUCCESS #avisa quando o grab() muda de estado
+
         while self.running:
             t_antes_grab = time.perf_counter()
             grab_status = self.zed.grab(runtime_parameters)
             t_depois_grab = time.perf_counter()
             grab_ms = (t_depois_grab - t_antes_grab) * 1000
+
+            if grab_status != ultimo_status_grab: #diagnóstico: só imprime quando o estado do grab muda
+                print(f"ZED grab(): {ultimo_status_grab!r} -> {grab_status!r}")
+                ultimo_status_grab = grab_status
 
             if (grab_status == sl.ERROR_CODE.SUCCESS):
                 # Agora para buscar a imagem, parecido com o depth
@@ -186,6 +193,18 @@ class ZedSub:
                     self.ultimo_frame_depth = frame_copia_depth
                     #Agora passar a cópia dos keypoints, mais barato até que passar frames!! 
                     self.ultimo_kp = kp_copia
+                    #Série dos tornozelos (z, em m) durante a gravação, para contar os passos 
+                    if self.a_gravar and kp_copia is not None:
+                        td = kp_copia[sl.BODY_18_PARTS.RIGHT_ANKLE.value]
+                        te = kp_copia[sl.BODY_18_PARTS.LEFT_ANKLE.value]
+                        ok_d = np.isfinite(td).all()
+                        ok_e = np.isfinite(te).all()
+
+                        self.lista_kp.append({"t":time.time(),
+                                              "zd": float(td[2]) if np.isfinite(td).all() else None,
+                                              "ze": float(te[2]) if np.isfinite(te).all() else None,
+                                              "pd": [float(c) for c in td] if ok_d else None,
+                                              "pe": [float(c) for c in te] if ok_e else None})
                 
             if self.a_gravar: #Se for verdadeiro
                 # 1 -> grab() -> se sucesso
@@ -284,6 +303,7 @@ class ZedSub:
         with self.lock:
             self.lista_temp.clear()
             self.t0 = time.time()
+            self.lista_kp.clear()
         self.a_gravar = True
 
     def parar_gravacao(self):
@@ -305,6 +325,10 @@ class ZedSub:
     def get_amostras(self):
         with self.lock:
             return list(self.lista_temp)
+    
+    def get_amostras_kp(self):
+        with self.lock:
+            return list(self.lista_kp)
     
     def alternar_gravacao(self):
         """Chamado pela thread principal a cada Enter. Faz o toggle."""

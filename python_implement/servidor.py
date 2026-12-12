@@ -43,15 +43,25 @@ QUALIDADE_IMAGEM = 70
 TAMANHO_IMAGEM = (640, 360)
 DISTANCIA_ALVO_PADRAO_M = 5.0
 
+# Fases do teste (bloco 3). Limiares a calibrar com gravações reais.
+LIMIAR_MOVIMENTO_M = 0.10         # igual ao LIMIAR_PERCURSO_M do LidarSub; o extremo tem de ficar pelo menos 2x isto longe do ponto inicial
+BANDA_VIRAGEM_M = 0.08            # |y - y_extremo| dentro desta banda conta como "junto ao ponto mais afastado"
+T_MIN_PAUSA_S = 0.4               # tempo mínimo junto ao extremo para contar como pausa na viragem
+T_PARADO_FIM_S = 1.0              # depois da volta, sem movimento (d constante) durante este tempo -> Fim
+LIMIAR_PASSO_M = 0.05             # |z_tornozelo_dir - z_tornozelo_esq| mínimo para um pé contar como "à frente do outro"
+N_CONFIRMACAO_PASSO = 3           # frames seguidos fora da zona morta, do mesmo lado, para confirmar a troca de pé (filtra ruído)
+COBERTURA_MIN_PASSOS = 0.5        # fração mínima de frames com os dois tornozelos válidos; abaixo disto `passos` fica nulo
+
 _FORMATOS_PIL = {"jpeg": "JPEG", "webp": "WEBP"}
 
 # Comandos da página que o motor aceita mas ainda ignora (pausar não é prioridade).
 COMANDOS_IGNORADOS = {"pausar", "retomar"}
 
 # "Resultado final" (mockup, 9 campos). Todos entram sempre na mensagem.
-#   CALCULADOS pelo motor hoje : tempo_total_s, velocidade_maxima
-#   NULOS (por calcular)       : tempo_ida_s, tempo_volta_s, distancia_total_m,
-#                                velocidade_media, turnaround_s, passos, execucao_valida
+#   CALCULADOS pelo motor hoje : tempo_total_s, tempo_ida_s, tempo_volta_s, turnaround_s,
+#                                distancia_total_m, velocidade_media, velocidade_maxima, passos,
+#                                execucao_valida (provisória: fases todas detetadas e passos fiáveis)
+#   NULOS (por calcular)       : nenhum
 CAMPOS_RESULTADO_FINAL = (
     "tempo_total_s",
     "tempo_ida_s",
@@ -65,16 +75,137 @@ CAMPOS_RESULTADO_FINAL = (
 )
 
 
-def calcular_resultado_final(amostras_lidar):
-    """amostras_lidar: lista de {"t","y","v","a"} (t absoluto em s; y em m; v em m/s)."""
+def detetar_fases(amostras_lidar):
+    """amostras_lidar: lista de {"t","y","v","a","d"}. Devolve os instantes (t absoluto, em s) das fronteiras
+    das fases; None onde ainda não foi detetado.
+        t_ini       : primeiro instante com "d" > 0 (o movimento passou o limiar)
+        t_pausa_ini : a pessoa chega junto ao ponto mais afastado e lá fica pelo menos T_MIN_PAUSA_S
+        t_pausa_fim : a pessoa sai dessa banda (None se ainda lá está)
+        t_fim       : primeiro instante em que "d" atinge o valor final (último movimento até agora)
+    """
+    fases = {"t_ini": None, "t_pausa_ini": None, "t_pausa_fim": None, "t_fim": None}
+    n = len(amostras_lidar)
+    if n < 2:
+        return fases
+    d_final = amostras_lidar[-1]["d"]
+    if d_final <= 0:
+        return fases
+
+    for a in amostras_lidar:
+        if fases["t_ini"] is None and a["d"] > 0:
+            fases["t_ini"] = a["t"]
+        if a["d"] >= d_final:
+            fases["t_fim"] = a["t"]
+            break
+
+    # Ponto inicial: média das amostras antes do movimento (a pessoa está parada)
+    antes = [a["y"] for a in amostras_lidar if a["t"] < fases["t_ini"]]
+    y0 = sum(antes) / len(antes) if antes else amostras_lidar[0]["y"]
+
+    # Ponto mais afastado do ponto inicial, a partir do início do movimento
+    i_ext = max((i for i in range(n) if amostras_lidar[i]["t"] >= fases["t_ini"]),
+                key=lambda i: abs(amostras_lidar[i]["y"] - y0))
+    y_ext = amostras_lidar[i_ext]["y"]
+    if abs(y_ext - y0) < 2 * LIMIAR_MOVIMENTO_M:
+        return fases   # ainda não se afastou o suficiente para haver viragem
+
+    # Patamar à volta do extremo: amostras contíguas dentro da banda
+    i_a = i_ext
+    while i_a > 0 and abs(amostras_lidar[i_a - 1]["y"] - y_ext) <= BANDA_VIRAGEM_M:
+        i_a -= 1
+    i_b = i_ext
+    while i_b < n - 1 and abs(amostras_lidar[i_b + 1]["y"] - y_ext) <= BANDA_VIRAGEM_M:
+        i_b += 1
+
+    if amostras_lidar[i_b]["t"] - amostras_lidar[i_a]["t"] >= T_MIN_PAUSA_S:
+        fases["t_pausa_ini"] = amostras_lidar[i_a]["t"]
+        if i_b < n - 1:                 # já saiu da banda; senão a pausa ainda decorre
+            fases["t_pausa_fim"] = amostras_lidar[i_b]["t"]
+    return fases
+
+
+def fase_atual_de(amostras_lidar):
+    """Nome da fase em curso, com os mesmos nomes que a página mostra no painel 'Estado do teste'."""
+    fases = detetar_fases(amostras_lidar)
+    if fases["t_ini"] is None:
+        return "Início"
+    if fases["t_pausa_ini"] is None:
+        return "Ida"
+    if fases["t_pausa_fim"] is None:
+        return "Mudança de direção"
+    #"d" fica constante durante a pausa, por isso só há Fim se já houve movimento depois da pausa
+    if fases["t_fim"] > fases["t_pausa_fim"] and amostras_lidar[-1]["t"] - fases["t_fim"] >= T_PARADO_FIM_S:
+        return "Fim"
+    return "Volta"
+
+
+def contar_passos(amostras_kp, t_ini, t_fim):
+    """amostras_kp: lista de {"t","zd","ze"} do ZedSub (z do tornozelo direito/esquerdo em m, None se não finito).
+    Conta quantas vezes o pé que está à frente (sinal de zd - ze, fora da zona morta de LIMIAR_PASSO_M) muda,
+    contando também a primeira vez; só entre t_ini e t_fim. Uma troca só conta depois de N_CONFIRMACAO_PASSO
+    frames seguidos do mesmo lado. Devolve None se a cobertura for baixa."""
+    passos = 0
+    lado = 0
+    candidato = 0
+    seguidas = 0
+    total = 0
+    validas = 0
+    for a in amostras_kp:
+        if a["t"] < t_ini or a["t"] > t_fim:
+            continue
+        total += 1
+        if a["zd"] is None or a["ze"] is None:
+            continue
+        validas += 1
+        separacao = a["zd"] - a["ze"]
+        if abs(separacao) < LIMIAR_PASSO_M:
+            candidato = 0
+            seguidas = 0
+            continue
+        novo_lado = 1 if separacao > 0 else -1
+        if novo_lado == candidato:
+            seguidas += 1
+        else:
+            candidato = novo_lado
+            seguidas = 1
+        if seguidas >= N_CONFIRMACAO_PASSO and novo_lado != lado:
+            passos += 1
+            lado = novo_lado
+    cobertura = validas / total if total else 0
+    print(f"Passos: {passos} (frames com os dois tornozelos válidos: {validas}/{total} = {cobertura:.0%})")
+    if cobertura < COBERTURA_MIN_PASSOS:
+        return None
+    return passos
+
+
+def calcular_resultado_final(amostras_lidar, amostras_kp=None):
+    """amostras_lidar: lista de {"t","y","v","a","d"} (t absoluto em s; y em m; v em m/s).
+    amostras_kp: lista de {"t","zd","ze"} do ZedSub (para os passos)."""
     resultado = {campo: None for campo in CAMPOS_RESULTADO_FINAL}
     if len(amostras_lidar) >= 2:
-        resultado["tempo_total_s"] = round(amostras_lidar[-1]["t"] - amostras_lidar[0]["t"], 3)
         resultado["velocidade_maxima"] = round(max(abs(a["v"]) for a in amostras_lidar), 3)
         #Novos resultados devem mostrar na caixa do resultado final
         resultado["distancia_total_m"] = round(amostras_lidar[-1]["d"], 3)
-        if resultado["tempo_total_s"] > 0:
-            resultado["velocidade_media"] = round(resultado["distancia_total_m"] / resultado["tempo_total_s"], 3)
+
+        #Fases: os tempos contam só durante o movimento (início do movimento -> fim do movimento)
+        fases = detetar_fases(amostras_lidar)
+        if fases["t_ini"] is not None and fases["t_fim"] is not None:
+            resultado["tempo_total_s"] = round(fases["t_fim"] - fases["t_ini"], 3)
+            if amostras_kp:
+                resultado["passos"] = contar_passos(amostras_kp, fases["t_ini"], fases["t_fim"])
+            if resultado["tempo_total_s"] > 0:
+                resultado["velocidade_media"] = round(resultado["distancia_total_m"] / resultado["tempo_total_s"], 3)
+            if fases["t_pausa_ini"] is not None:
+                resultado["tempo_ida_s"] = round(fases["t_pausa_ini"] - fases["t_ini"], 3)
+                if fases["t_pausa_fim"] is not None:
+                    resultado["turnaround_s"] = round(fases["t_pausa_fim"] - fases["t_pausa_ini"], 3)
+                    if fases["t_fim"] > fases["t_pausa_fim"]:
+                        resultado["tempo_volta_s"] = round(fases["t_fim"] - fases["t_pausa_fim"], 3)
+
+        #Execução válida (definição provisória, a confirmar com a prof): ida, pausa na viragem, volta e passos todos calculados
+        resultado["execucao_valida"] = (all(resultado[campo] is not None
+                                            for campo in ("tempo_ida_s", "turnaround_s", "tempo_volta_s", "passos"))
+                                        and resultado["passos"] > 0)
     return resultado
 
 
@@ -88,6 +219,7 @@ class Orquestrador:
         self.estado = "parado"        # parado | a_gravar | terminado  (em_pausa fica por implementar)
         self.distancia_alvo_m = DISTANCIA_ALVO_PADRAO_M
         self.resultado_final = None   # dict preenchido em terminar(), apagado em guardar_resultado()
+        self.fase_atual = None        # Início | Ida | Mudança de direção | Volta | Fim; None quando parado
 
     def mensagem_estado(self):
         return {
@@ -95,7 +227,7 @@ class Orquestrador:
             "estado_tentativa": self.estado,
             "zed_ligada": True,       # sempre verdadeiros para já
             "sensor_ligado": True,
-            "fase_atual": None,       # nulo até o motor detetar as fases do teste
+            "fase_atual": self.fase_atual,
         }
 
     # Cada comando devolve True se o estado mudou, False se foi rejeitado.
@@ -126,6 +258,7 @@ class Orquestrador:
         # estado parado, ou terminado com tentativa por guardar -> é descartada
         # (os iniciar_gravacao() de cada sub fazem clear() da lista_temp).
         self.resultado_final = None
+        self.fase_atual = "Início"
         self.lidar.iniciar_gravacao()
         self.zed.iniciar_gravacao()
         self.estado = "a_gravar"
@@ -137,7 +270,8 @@ class Orquestrador:
         self.lidar.parar_gravacao()
         self.zed.parar_gravacao()
         # A tentativa fica em memória nos subs (lista_temp) até guardar_resultado.
-        self.resultado_final = calcular_resultado_final(self.lidar.get_amostras())
+        self.resultado_final = calcular_resultado_final(self.lidar.get_amostras(), self.zed.get_amostras_kp())
+        self.fase_atual = "Fim"
         self.estado = "terminado"
         return True
 
@@ -147,7 +281,16 @@ class Orquestrador:
         self.lidar.guardar_csv()
         self.zed.guardar_csv()
         self.resultado_final = None   # opção 1: volta a parado e apaga a tentativa da memória
+        self.fase_atual = None
         self.estado = "parado"
+        return True
+
+    def atualizar_fase(self):
+        """Chamado pelo emissor enquanto a_gravar. Devolve True se a fase mudou."""
+        nova = fase_atual_de(self.lidar.get_amostras())
+        if nova == self.fase_atual:
+            return False
+        self.fase_atual = nova
         return True
 
 
@@ -265,6 +408,9 @@ async def emissor(app):
                     if amostra is not None and amostra["t_s"] != ultimo_t[tipo]:
                         ultimo_t[tipo] = amostra["t_s"]
                         mensagens.append(mensagem_amostra(tipo, amostra))
+                #Só envia o `estado` quando a fase muda (o contrato já tem `fase_atual` no `estado`)
+                if orq.atualizar_fase():
+                    mensagens.append(orq.mensagem_estado())
             else:
                 ultimo_t = {"lidar": None, "zed": None}
 
