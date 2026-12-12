@@ -106,6 +106,8 @@ export function useServidor(
             aceleracao: mensagem.aceleracao,
             distancia_percorrida_m: mensagem.distancia_percorrida_m,
             taxa_hz: mensagem.taxa_hz,
+            passos: mensagem.passos,
+            cadencia: mensagem.cadencia,
           }
           const lista = seriesRef.current[mensagem.tipo]
           lista.push(amostra)

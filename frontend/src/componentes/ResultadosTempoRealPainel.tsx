@@ -18,8 +18,8 @@ export function ResultadosTempoRealPainel({ amostra }: Props) {
       rotulo: 'Aceleração atual',
       valor: amostra ? `${amostra.aceleracao.toFixed(2)} m/s²` : '—',
     },
-    { rotulo: 'Nº de passos (estimado)', valor: 'por implementar', porImplementar: true },
-    { rotulo: 'Cadência', valor: 'por implementar', porImplementar: true },
+    { rotulo: 'Nº de passos (estimado)', valor: amostra?.passos !== undefined && amostra.passos !== null ? `${amostra.passos}` : '—',},
+    { rotulo: 'Cadência (passos)', valor: amostra?.cadencia !== undefined && amostra.cadencia !== null ? `${amostra.cadencia.toFixed(0)} /min` : '—',},
     { rotulo: 'Qualidade tracking', valor: 'por implementar', porImplementar: true },
   ]
 

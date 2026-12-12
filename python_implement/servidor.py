@@ -51,6 +51,7 @@ T_PARADO_FIM_S = 1.0              # depois da volta, sem movimento (d constante)
 LIMIAR_PASSO_M = 0.05             # |z_tornozelo_dir - z_tornozelo_esq| mínimo para um pé contar como "à frente do outro"
 N_CONFIRMACAO_PASSO = 3           # frames seguidos fora da zona morta, do mesmo lado, para confirmar a troca de pé (filtra ruído)
 COBERTURA_MIN_PASSOS = 0.5        # fração mínima de frames com os dois tornozelos válidos; abaixo disto `passos` fica nulo
+T_MIN_CADENCIA_S = 2.0            # a cadência ao vivo só aparece depois de tanto tempo desde o início do movimento (antes, 1 passo dava valores absurdos
 
 _FORMATOS_PIL = {"jpeg": "JPEG", "webp": "WEBP"}
 
@@ -139,8 +140,9 @@ def fase_atual_de(amostras_lidar):
     return "Volta"
 
 
-def contar_passos(amostras_kp, t_ini, t_fim):
+def contar_passos(amostras_kp, t_ini, t_fim, ao_vivo=False):
     """amostras_kp: lista de {"t","zd","ze"} do ZedSub (z do tornozelo direito/esquerdo em m, None se não finito).
+    ao_vivo=True (emissor, durante a gravação): não imprime e não exige a cobertura mínima.
     Conta quantas vezes o pé que está à frente (sinal de zd - ze, fora da zona morta de LIMIAR_PASSO_M) muda,
     contando também a primeira vez; só entre t_ini e t_fim. Uma troca só conta depois de N_CONFIRMACAO_PASSO
     frames seguidos do mesmo lado. Devolve None se a cobertura for baixa."""
@@ -171,6 +173,8 @@ def contar_passos(amostras_kp, t_ini, t_fim):
         if seguidas >= N_CONFIRMACAO_PASSO and novo_lado != lado:
             passos += 1
             lado = novo_lado
+    if ao_vivo:
+        return passos
     cobertura = validas / total if total else 0
     print(f"Passos: {passos} (frames com os dois tornozelos válidos: {validas}/{total} = {cobertura:.0%})")
     if cobertura < COBERTURA_MIN_PASSOS:
@@ -292,7 +296,18 @@ class Orquestrador:
             return False
         self.fase_atual = nova
         return True
-
+    
+    def passos_ao_vivo(self):
+        """Chamado pelo emissor enquanto a_gravar. Devolve (passos, cadencia) desde o início do movimento até agora.
+        passos: 0 antes de começar. cadencia (passos/min): None até passarem T_MIN_CADENCIA_S."""
+        fases = detetar_fases(self.lidar.get_amostras())
+        if fases["t_ini"] is None:
+            return 0, None
+        agora = time.time()
+        passos = contar_passos(self.zed.get_amostras_kp(), fases["t_ini"], agora, ao_vivo=True)
+        decorrido = agora - fases["t_ini"]
+        cadencia = passos / decorrido * 60 if decorrido >= T_MIN_CADENCIA_S else None
+        return passos, cadencia 
 
 # --------------------------------------------------------------------------
 # Ligações WebSocket
@@ -327,13 +342,6 @@ def codificar_frame(frame):
 
 
 def mensagem_amostra(tipo, amostra):
-    # return {
-    #     "tipo": tipo,                                    # "lidar" ou "zed"
-    #     "t_s": round(amostra["t_s"], 3),
-    #     "distancia_m": round(amostra["distancia_m"], 3),
-    #     "velocidade": round(amostra["velocidade"], 3),
-    #     "aceleracao": round(amostra["aceleracao"], 3),
-    # }
     mensagem = {
         "tipo": tipo,                                    # "lidar" ou "zed"
         "t_s": round(amostra["t_s"], 3),
@@ -344,6 +352,8 @@ def mensagem_amostra(tipo, amostra):
     if tipo == "lidar":                                  # a ZED não envia estes dois campos
         mensagem["distancia_percorrida_m"] = round(amostra["distancia_percorrida_m"], 3)
         mensagem["taxa_hz"] = round(amostra["taxa_hz"], 1) if amostra["taxa_hz"] is not None else None
+        mensagem["passos"] = amostra["passos"]
+        mensagem["cadencia"] = round(amostra["cadencia"], 1) if amostra["cadencia"] is not None else None
     return mensagem
 
 def mensagem_pose(kp):
@@ -407,6 +417,9 @@ async def emissor(app):
                     amostra = sub.get_ultima_amostra()
                     if amostra is not None and amostra["t_s"] != ultimo_t[tipo]:
                         ultimo_t[tipo] = amostra["t_s"]
+                        if tipo == "lidar":
+                            amostra["passos"], amostra["cadencia"] = orq.passos_ao_vivo()
+                            mensagem["passos"] = amostra["passos"]
                         mensagens.append(mensagem_amostra(tipo, amostra))
                 #Só envia o `estado` quando a fase muda (o contrato já tem `fase_atual` no `estado`)
                 if orq.atualizar_fase():

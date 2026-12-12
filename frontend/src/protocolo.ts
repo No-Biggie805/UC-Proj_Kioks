@@ -49,6 +49,10 @@ export interface Amostra {
   // Só o LiDAR os envia; taxa_hz é null até haver amostras suficientes.
   distancia_percorrida_m?: number
   taxa_hz?: number | null
+  // Só o LiDAR o envia: passos contados desde o início do movimento (null se não houver contagem).
+  passos?: number | null
+  // Só o LiDAR o envia: passos/min desde o início do movimento (null nos primeiros segundos).
+  cadencia?: number | null
 }
 
 export interface MensagemAmostra extends Amostra {
