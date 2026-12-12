@@ -41,6 +41,18 @@ export interface MensagemPose {
   keypoints: ([number, number, number] | null)[] | null
 }
 
+// Ponto da trajetória (vista superior), já relativo ao ponto A e calculado pelo
+// servidor: x_m = desvio lateral (x positivo = direita da imagem) e z_m = distância
+// em profundidade desde A. `fase` é a fase do teste nesse instante.
+export interface MensagemTrajetoria {
+  tipo: 'trajetoria'
+  x_m: number
+  z_m: number
+  fase: string | null
+}
+
+export type PontoTrajetoria = Omit<MensagemTrajetoria, 'tipo'>
+
 export interface Amostra {
   t_s: number
   distancia_m: number
@@ -80,6 +92,7 @@ export type MensagemServidor =
   | MensagemCamara
   | MensagemCamaraProfundidade
   | MensagemPose
+  | MensagemTrajetoria
   | MensagemAmostra
   | MensagemResultadoFinal
 

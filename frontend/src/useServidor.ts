@@ -8,6 +8,7 @@ import type {
   MensagemPose,
   MensagemResultadoFinal,
   MensagemServidor,
+  PontoTrajetoria,
   Series,
 } from './protocolo'
 import { URL_SERVIDOR } from './protocolo'
@@ -27,11 +28,13 @@ export function useServidor(
   const [resultado, setResultado] = useState<MensagemResultadoFinal | null>(null)
   const [series, setSeries] = useState<Series>({ lidar: [], zed: [] })
   const [pose, setPose] = useState<MensagemPose | null>(null)
+  const [trajetoria, setTrajetoria] = useState<PontoTrajetoria[]>([])
   const [temImagem, setTemImagem] = useState(false)
   const [temImagemProfundidade, setTemImagemProfundidade] = useState(false)
 
   const wsRef = useRef<WebSocket | null>(null)
   const seriesRef = useRef<Series>({ lidar: [], zed: [] })
+  const trajetoriaRef = useRef<PontoTrajetoria[]>([])
   const desenhoAgendado = useRef<number | null>(null)
   const estadoAnterior = useRef<EstadoTentativa | null>(null)
   // Só interessa a última pose: não há histórico.
@@ -43,6 +46,7 @@ export function useServidor(
     desenhoAgendado.current = window.setTimeout(() => {
       desenhoAgendado.current = null
       setSeries({ lidar: seriesRef.current.lidar.slice(), zed: seriesRef.current.zed.slice() })
+      setTrajetoria(trajetoriaRef.current.slice())
     }, INTERVALO_DESENHO_MS)
   }, [])
 
@@ -58,6 +62,8 @@ export function useServidor(
   const limparSeries = useCallback(() => {
     seriesRef.current = { lidar: [], zed: [] }
     setSeries({ lidar: [], zed: [] })
+    trajetoriaRef.current = []
+    setTrajetoria([])
   }, [])
 
   useEffect(() => {
@@ -117,7 +123,14 @@ export function useServidor(
           agendarDesenho()
           break
         }
-
+        case 'trajetoria': {
+          const ponto: PontoTrajetoria = { x_m: mensagem.x_m, z_m: mensagem.z_m, fase: mensagem.fase }
+          const lista = trajetoriaRef.current
+          lista.push(ponto)
+          if (lista.length > MAX_AMOSTRAS) lista.splice(0, lista.length - MAX_AMOSTRAS)
+          agendarDesenho()
+          break
+        }
         case 'resultado_final':
           setResultado(mensagem)
           break
@@ -191,5 +204,5 @@ export function useServidor(
     ws.send(JSON.stringify(comando))
   }, [])
 
-  return { ligacao, estado, resultado, series, pose, temImagem, temImagemProfundidade, enviar }
+  return { ligacao, estado, resultado, series, pose, trajetoria, temImagem, temImagemProfundidade, enviar }
 }

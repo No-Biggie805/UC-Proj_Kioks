@@ -52,6 +52,7 @@ LIMIAR_PASSO_M = 0.05             # |z_tornozelo_dir - z_tornozelo_esq| mínimo 
 N_CONFIRMACAO_PASSO = 3           # frames seguidos fora da zona morta, do mesmo lado, para confirmar a troca de pé (filtra ruído)
 COBERTURA_MIN_PASSOS = 0.5        # fração mínima de frames com os dois tornozelos válidos; abaixo disto `passos` fica nulo
 T_MIN_CADENCIA_S = 2.0            # a cadência ao vivo só aparece depois de tanto tempo desde o início do movimento (antes, 1 passo dava valores absurdos
+INDICE_PESCOCO = 1                # BODY_18: 1 = NECK; é o ponto da trajetória (vista superior)
 
 _FORMATOS_PIL = {"jpeg": "JPEG", "webp": "WEBP"}
 
@@ -377,6 +378,16 @@ def mensagem_pose(kp):
        "keypoints":keypoints
     }
 
+def mensagem_trajetoria(pescoco, ponto_a, fase):
+    """pescoco: [x, y, z] em m (referencial da câmara). ponto_a: (x, z) do ponto A.
+    Devolve a mensagem 'trajetoria', já relativa a A: x_m = desvio lateral, z_m = distância percorrida em profundidade."""
+    return {
+        "tipo": "trajetoria",
+        "x_m": round(float(pescoco[0]) - ponto_a[0], 3),
+        "z_m": round(abs(float(pescoco[2]) - ponto_a[1]), 3),
+        "fase": fase,
+    }
+
 async def emissor(app):
     """Envia camara sempre; lidar e zed só em a_gravar. Tudo a CADENCIA_HZ."""
     periodo = 1 / CADENCIA_HZ
@@ -385,6 +396,7 @@ async def emissor(app):
 
     #flag que registado o estado do corpo, body tracking shenanigans..
     havia_corpo = False
+    ponto_a = None                             # (x, z) do pescoço no ponto A; None até haver o 1.º ponto válido da tentativa
 
     while True:
         orq = app.state.orq
@@ -422,14 +434,23 @@ async def emissor(app):
                         ultimo_t[tipo] = amostra["t_s"]
                         if tipo == "lidar":
                             amostra["passos"], amostra["cadencia"] = orq.passos_ao_vivo()
-                            mensagem["passos"] = amostra["passos"]
                             amostra["qualidade"] = orq.zed.get_ultima_qualidade()
                         mensagens.append(mensagem_amostra(tipo, amostra))
                 #Só envia o `estado` quando a fase muda (o contrato já tem `fase_atual` no `estado`)
                 if orq.atualizar_fase():
                     mensagens.append(orq.mensagem_estado())
+                
+                #Trajetória (vista superior): pescoço relativo ao ponto A
+                #Se estiver em a gravar, no ciclo em que o kp tem um pescoco finito, a tupla (x,z) passa a ser A. O 1º ponto deve sair com x_m = 0.0 e z_m = 0.0
+                if kp_atual is not None and np.isfinite(kp_atual[INDICE_PESCOCO]).all():
+                    pescoco = kp_atual[INDICE_PESCOCO]
+                    if ponto_a is None:
+                        ponto_a = (float(pescoco[0]), float(pescoco[2]))   # Etapa 1: 1.º ponto válido depois de Iniciar
+                    mensagens.append(mensagem_trajetoria(pescoco, ponto_a, orq.fase_atual))
             else:
                 ultimo_t = {"lidar": None, "zed": None}
+                #Ponto A, sai none porque kp não tem um pescoço finito 
+                ponto_a = None
 
             for mensagem in mensagens:
                 await ligacoes.difundir(mensagem)

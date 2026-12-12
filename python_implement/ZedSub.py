@@ -204,12 +204,15 @@ class ZedSub:
                         te = kp_copia[sl.BODY_18_PARTS.LEFT_ANKLE.value]
                         ok_d = np.isfinite(td).all()
                         ok_e = np.isfinite(te).all()
+                        tn = kp_copia[sl.BODY_18_PARTS.NECK.value]
+                        ok_n = np.isfinite(tn).all()
 
                         self.lista_kp.append({"t":time.time(),
                                               "zd": float(td[2]) if np.isfinite(td).all() else None,
                                               "ze": float(te[2]) if np.isfinite(te).all() else None,
                                               "pd": [float(c) for c in td] if ok_d else None,
-                                              "pe": [float(c) for c in te] if ok_e else None})
+                                              "pe": [float(c) for c in te] if ok_e else None,
+                                              "pn": [float(c) for c in tn] if ok_n else None})
                 
             if self.a_gravar: #Se for verdadeiro
                 # 1 -> grab() -> se sucesso

@@ -4,16 +4,17 @@ import { BarraControlo } from './componentes/BarraControlo'
 import { Cabecalho } from './componentes/Cabecalho'
 import { CamaraPainel } from './componentes/CamaraPainel'
 import { EstadoTestePainel } from './componentes/EstadoTestePainel'
-import { Painel, PorImplementar } from './componentes/Painel'
+import { Painel } from './componentes/Painel'
 import { ComparacaoPainel, SensorPainel } from './componentes/PaineisGraficos'
 import { Pose3DPainel, VistaLateralPainel } from './componentes/PosePainel'
 import { ResultadoFinalPainel } from './componentes/ResultadoFinalPainel'
 import { ResultadosTempoRealPainel } from './componentes/ResultadosTempoRealPainel'
+import { TrajetoriaPainel } from './componentes/TrajetoriaPainel'
 
 export default function App() {
   const imagemRef = useRef<HTMLImageElement | null>(null)
   const profundidadeRef = useRef<HTMLImageElement | null>(null)
-  const { ligacao, estado, resultado, series, pose, temImagem, temImagemProfundidade, enviar } =
+  const { ligacao, estado, resultado, series, pose, trajetoria, temImagem, temImagemProfundidade, enviar } =
     useServidor(imagemRef, profundidadeRef)
 
   const ultimaLidar = series.lidar[series.lidar.length - 1]
@@ -65,9 +66,7 @@ export default function App() {
           </div>
 
           <div className="span-3">
-            <Painel titulo="Trajetória do utilizador (vista superior)">
-              <PorImplementar nota="Depende das fases do teste" />
-            </Painel>
+            <TrajetoriaPainel trajetoria={trajetoria} />
           </div>
 
           {/* Linha 3 — comparação, resultados em tempo real e resultado final */}

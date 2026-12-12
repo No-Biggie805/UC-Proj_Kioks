@@ -934,3 +934,42 @@ p {
     order: 2;
   }
 }
+
+/* ---------- trajetória (vista superior) ---------- */
+.serie--ida {
+  stroke: var(--azul);
+}
+
+.serie--volta {
+  stroke: var(--verde);
+  stroke-dasharray: 5 3;
+}
+
+.serie--traj {
+  stroke: #94a3b8;
+  stroke-dasharray: 3 3;
+}
+
+.legenda-cor--ida {
+  background: var(--azul);
+}
+
+.legenda-cor--volta {
+  background: repeating-linear-gradient(90deg, var(--verde) 0 4px, transparent 4px 6px);
+}
+
+.legenda-cor--traj {
+  background: repeating-linear-gradient(90deg, #94a3b8 0 3px, transparent 3px 5px);
+}
+
+.ponto-a {
+  fill: var(--azul);
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.ponto-a-rotulo {
+  fill: var(--texto);
+  font-size: 11px;
+  font-weight: 600;
+}
