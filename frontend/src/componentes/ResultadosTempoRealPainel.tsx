@@ -20,7 +20,8 @@ export function ResultadosTempoRealPainel({ amostra }: Props) {
     },
     { rotulo: 'Nº de passos (estimado)', valor: amostra?.passos !== undefined && amostra.passos !== null ? `${amostra.passos}` : '—',},
     { rotulo: 'Cadência (passos)', valor: amostra?.cadencia !== undefined && amostra.cadencia !== null ? `${amostra.cadencia.toFixed(0)} /min` : '—',},
-    { rotulo: 'Qualidade tracking', valor: 'por implementar', porImplementar: true },
+    { rotulo: 'Qualidade tracking (Confidence, usa SDK)', valor: amostra?.confianca_tracking !== undefined && amostra.confianca_tracking !== null ? `${amostra.confianca_tracking.toFixed(0)} %` : '—',},
+    { rotulo: 'Qualidade tracking (Keypoints válidos)', valor: amostra?.keypoints_validos !== undefined && amostra.keypoints_validos !== null ? `${amostra.keypoints_validos} de 18` : '—',},
   ]
 
   return (

@@ -53,6 +53,9 @@ export interface Amostra {
   passos?: number | null
   // Só o LiDAR o envia: passos/min desde o início do movimento (null nos primeiros segundos).
   cadencia?: number | null
+  // Só o LiDAR os envia (vêm do body tracking da ZED): keypoints válidos (de 18) e confiança do SDK (0–100). null sem corpo.
+  keypoints_validos?: number | null
+  confianca_tracking?: number | null
 }
 
 export interface MensagemAmostra extends Amostra {

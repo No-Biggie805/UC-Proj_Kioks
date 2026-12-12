@@ -354,6 +354,9 @@ def mensagem_amostra(tipo, amostra):
         mensagem["taxa_hz"] = round(amostra["taxa_hz"], 1) if amostra["taxa_hz"] is not None else None
         mensagem["passos"] = amostra["passos"]
         mensagem["cadencia"] = round(amostra["cadencia"], 1) if amostra["cadencia"] is not None else None
+        qualidade = amostra["qualidade"]
+        mensagem["keypoints_validos"] = qualidade["validos"] if qualidade is not None else None
+        mensagem["confianca_tracking"] = round(qualidade["confianca"], 1) if qualidade is not None else None
     return mensagem
 
 def mensagem_pose(kp):
@@ -420,6 +423,7 @@ async def emissor(app):
                         if tipo == "lidar":
                             amostra["passos"], amostra["cadencia"] = orq.passos_ao_vivo()
                             mensagem["passos"] = amostra["passos"]
+                            amostra["qualidade"] = orq.zed.get_ultima_qualidade()
                         mensagens.append(mensagem_amostra(tipo, amostra))
                 #Só envia o `estado` quando a fase muda (o contrato já tem `fase_atual` no `estado`)
                 if orq.atualizar_fase():

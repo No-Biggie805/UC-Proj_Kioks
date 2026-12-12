@@ -108,6 +108,8 @@ export function useServidor(
             taxa_hz: mensagem.taxa_hz,
             passos: mensagem.passos,
             cadencia: mensagem.cadencia,
+            keypoints_validos: mensagem.keypoints_validos,
+            confianca_tracking: mensagem.confianca_tracking,
           }
           const lista = seriesRef.current[mensagem.tipo]
           lista.push(amostra)

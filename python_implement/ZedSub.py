@@ -107,6 +107,7 @@ class ZedSub:
         self.usar_body_tracking = True #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
         self.ultimo_kp = None
         self.lista_kp = [] #série dos tornozelos durante a gravação, para contar os passos no servidor.py
+        self.ultima_qualidade = None #{"validos": nº de keypoints finitos (de 18), "confianca": 0-100 do SDK}, None sem corpo
 
         # Tarefa de fundo para não bloquear o input() da thread principal
         self.thread = threading.Thread(target=self._read_loop, daemon=True)
@@ -128,6 +129,7 @@ class ZedSub:
         grab_ms = None
         retrieve_ms = None
         N=10
+        qualidade_copia = None
 
         ultimo_status_grab = sl.ERROR_CODE.SUCCESS #avisa quando o grab() muda de estado
 
@@ -177,6 +179,7 @@ class ZedSub:
                             
                             #Fazer a cópia, aqui! Faz a cópia do keypoint do primeiro corpo
                             kp_copia = kp.copy() #kp tem essa informação: keypoint do primeiro corpo
+                            qualidade_copia = {"validos": int(n_validos), "confianca": float(primeiro_corpo.confidence)}
                     else:
                         print("Erro em retrieve bodies")
                 #Append fora do if flag, quando os tempos do grab e retrieve ambos estão fora.
@@ -193,6 +196,8 @@ class ZedSub:
                     self.ultimo_frame_depth = frame_copia_depth
                     #Agora passar a cópia dos keypoints, mais barato até que passar frames!! 
                     self.ultimo_kp = kp_copia
+                    #Este para a qualidade do tracking
+                    self.ultima_qualidade = qualidade_copia
                     #Série dos tornozelos (z, em m) durante a gravação, para contar os passos 
                     if self.a_gravar and kp_copia is not None:
                         td = kp_copia[sl.BODY_18_PARTS.RIGHT_ANKLE.value]
@@ -428,7 +433,9 @@ class ZedSub:
 
     def get_ultimo_kp(self):
         return self.ultimo_kp 
-
+    
+    def get_ultima_qualidade(self):
+        return self.ultima_qualidade
 
 # def main():
 #     try:
