@@ -13,6 +13,9 @@ Ignora sempre a pasta `C_implement/` — não faz parte deste trabalho.
 - `python_implement/LidarSub.py` (com `TF02_pro.py`, classe `MotorDados`) e `ZedSub.py`: leitura dos sensores, velocidade/aceleração e CSV.
 - `frontend/`: React + Vite + TypeScript. `protocolo.ts` define o contrato das mensagens; a página só desenha, não calcula nada.
 - `python_implement/deprecated/`, os `*.bak` e `ZED_2i-Camera/`: histórico, não é código ativo.
+- `servidor.py` também tem `detetar_fases`/`fase_atual_de` (fases do teste a partir do LiDAR), `contar_passos` (passos pelos tornozelos da ZED) e `calcular_resultado_final`. As constantes de calibração (`BANDA_VIRAGEM_M`, `T_MIN_PAUSA_S`, `T_PARADO_FIM_S`, `LIMIAR_PASSO_M`, `N_CONFIRMACAO_PASSO`, `COBERTURA_MIN_PASSOS`) estão no topo e ainda por calibrar. `execucao_valida` é uma definição provisória (a prof ainda não definiu o critério).
+- `ZedSub.py` também faz positional + body tracking (BODY_18): `get_ultimo_kp()` dá a pose ao vivo e `get_amostras_kp()` dá os tornozelos durante a gravação (`lista_kp`).
+- `cliente_teste.py`, `teste_zedsub.py` e `teste_motor.py` são scripts de teste com hardware real. `Notas/`, ignorar, são notas soltas. 
 
 ## Como trabalhar comigo
 
