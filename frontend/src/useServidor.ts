@@ -3,6 +3,7 @@ import type {
   Amostra,
   Comando,
   EstadoLigacao,
+  EstadoTentativa,
   MensagemEstado,
   MensagemPose,
   MensagemResultadoFinal,
@@ -32,6 +33,7 @@ export function useServidor(
   const wsRef = useRef<WebSocket | null>(null)
   const seriesRef = useRef<Series>({ lidar: [], zed: [] })
   const desenhoAgendado = useRef<number | null>(null)
+  const estadoAnterior = useRef<EstadoTentativa | null>(null)
   // Só interessa a última pose: não há histórico.
   const poseRef = useRef<MensagemPose | null>(null)
   const poseAgendada = useRef<number | null>(null)
@@ -68,10 +70,11 @@ export function useServidor(
         case 'estado':
           // O estado nunca é assumido pela página: vem sempre do servidor.
           setEstado(mensagem)
-          if (mensagem.estado_tentativa === 'a_gravar') {
+          if (mensagem.estado_tentativa === 'a_gravar' && estadoAnterior.current !== 'a_gravar') {
             limparSeries()
             setResultado(null)
           }
+          estadoAnterior.current = mensagem.estado_tentativa
           break
 
         case 'camara':
@@ -127,6 +130,7 @@ export function useServidor(
         setLigacao('ligada')
         // Os botões só voltam a ativar quando chegar a mensagem `estado`.
         setEstado(null)
+        estadoAnterior.current = null
         setTemImagem(false)
         setTemImagemProfundidade(false)
       }
@@ -148,6 +152,7 @@ export function useServidor(
         if (encerrado) return
         setLigacao('desligada')
         setEstado(null)
+        estadoAnterior.current = null
         setTemImagem(false)
         setTemImagemProfundidade(false)
         // Sem ligação não há pose: o esqueleto apaga-se.
