@@ -4,9 +4,6 @@ import { Painel } from './Painel'
 const LARGURA = 360
 const ALTURA = 150
 const MARGEM = { topo: 26, direita: 22, fundo: 34, esquerda: 22 }
-// Eixo horizontal: de 0 a Z_BASE_M, e só cresce (por metros inteiros) se a pessoa passar este valor.
-// Na etapa 3 este valor passa a ser a distância alvo.
-const Z_BASE_M = 5
 
 type Trecho = 'ida' | 'volta' | 'traj'
 
@@ -18,7 +15,9 @@ function trechoDe(fase: string | null): Trecho {
 }
 
 function VistaSuperior({ trajetoria }: { trajetoria: PontoTrajetoria[] }) {
-  const zMax = Math.max(Z_BASE_M, Math.ceil(Math.max(...trajetoria.map((p) => p.z_m))))
+  // Eixo horizontal: de 0 (ponto A) à distância alvo (ponto B); só cresce se a pessoa a ultrapassar.
+  const distanciaAlvo = trajetoria[trajetoria.length - 1].distancia_alvo_m
+  const zMax = Math.max(distanciaAlvo, Math.ceil(Math.max(...trajetoria.map((p) => p.z_m))))
 
   const larguraUtil = LARGURA - MARGEM.esquerda - MARGEM.direita
   const alturaUtil = ALTURA - MARGEM.topo - MARGEM.fundo
@@ -48,7 +47,7 @@ function VistaSuperior({ trajetoria }: { trajetoria: PontoTrajetoria[] }) {
   const caminho = (pontos: PontoTrajetoria[]) =>
     pontos.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.z_m).toFixed(1)},${y(p.x_m).toFixed(1)}`).join(' ')
 
-  const ticksX = Array.from({ length: zMax + 1 }, (_, i) => i)
+  const ticksX = Array.from({ length: Math.floor(zMax) + 1 }, (_, i) => i)
 
   return (
     <div className="grafico">
@@ -73,6 +72,11 @@ function VistaSuperior({ trajetoria }: { trajetoria: PontoTrajetoria[] }) {
         <circle className="ponto-a" cx={x(0)} cy={centroY} r={5} />
         <text className="ponto-a-rotulo" x={x(0)} y={centroY - 10} textAnchor="middle">
           A
+        </text>
+        
+        <circle className="ponto-b" cx={x(distanciaAlvo)} cy={centroY} r={5} />
+        <text className="ponto-b-rotulo" x={x(distanciaAlvo)} y={centroY - 10} textAnchor="middle">
+          B
         </text>
 
         <text className="grafico-titulo-eixo" x={LARGURA / 2} y={ALTURA - 4} textAnchor="middle">

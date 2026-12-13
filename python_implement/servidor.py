@@ -27,6 +27,7 @@ import io
 import time
 from contextlib import asynccontextmanager
 import numpy as np
+import csv
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from PIL import Image
@@ -225,6 +226,7 @@ class Orquestrador:
         self.distancia_alvo_m = DISTANCIA_ALVO_PADRAO_M
         self.resultado_final = None   # dict preenchido em terminar(), apagado em guardar_resultado()
         self.fase_atual = None        # Início | Ida | Mudança de direção | Volta | Fim; None quando parado
+        self.lista_trajetoria = []    # pontos enviados na mensagem 'trajetoria' ({"t","x","z","dz","fase"}), para o tentativa_trajetoria.csv
 
     def mensagem_estado(self):
         return {
@@ -264,6 +266,7 @@ class Orquestrador:
         # (os iniciar_gravacao() de cada sub fazem clear() da lista_temp).
         self.resultado_final = None
         self.fase_atual = "Início"
+        self.lista_trajetoria.clear()
         self.lidar.iniciar_gravacao()
         self.zed.iniciar_gravacao()
         self.estado = "a_gravar"
@@ -285,11 +288,21 @@ class Orquestrador:
             return False
         self.lidar.guardar_csv()
         self.zed.guardar_csv()
+        self.guardar_csv_trajetoria()
         self.resultado_final = None   # opção 1: volta a parado e apaga a tentativa da memória
         self.fase_atual = None
         self.estado = "parado"
         return True
 
+    def guardar_csv_trajetoria(self):
+        t0 = self.lidar.t0            # mesmo t0 do tentativa_lidar.csv (o da ZED difere uns ms)
+        with open("tentativa_trajetoria.csv", "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["timestamp", "x_m", "z_m", "z_rel_m", "fase"])
+            for p in self.lista_trajetoria:
+                writer.writerow([f"{p['t'] - t0:.3f}", f"{p['x']:.3f}", f"{p['z']:.3f}", f"{p['dz']:.3f}", p["fase"]])
+        self.lista_trajetoria.clear()
+        
     def atualizar_fase(self):
         """Chamado pelo emissor enquanto a_gravar. Devolve True se a fase mudou."""
         nova = fase_atual_de(self.lidar.get_amostras())
@@ -378,7 +391,7 @@ def mensagem_pose(kp):
        "keypoints":keypoints
     }
 
-def mensagem_trajetoria(pescoco, ponto_a, fase):
+def mensagem_trajetoria(pescoco, ponto_a, fase, distancia_alvo_m):
     """pescoco: [x, y, z] em m (referencial da câmara). ponto_a: (x, z) do ponto A.
     Devolve a mensagem 'trajetoria', já relativa a A: x_m = desvio lateral, z_m = distância percorrida em profundidade."""
     return {
@@ -386,6 +399,7 @@ def mensagem_trajetoria(pescoco, ponto_a, fase):
         "x_m": round(float(pescoco[0]) - ponto_a[0], 3),
         "z_m": round(abs(float(pescoco[2]) - ponto_a[1]), 3),
         "fase": fase,
+        "distancia_alvo_m": distancia_alvo_m
     }
 
 async def emissor(app):
@@ -446,7 +460,10 @@ async def emissor(app):
                     pescoco = kp_atual[INDICE_PESCOCO]
                     if ponto_a is None:
                         ponto_a = (float(pescoco[0]), float(pescoco[2]))   # Etapa 1: 1.º ponto válido depois de Iniciar
-                    mensagens.append(mensagem_trajetoria(pescoco, ponto_a, orq.fase_atual))
+                    mensagem_traj = mensagem_trajetoria(pescoco, ponto_a, orq.fase_atual, orq.distancia_alvo_m)
+                    mensagens.append(mensagem_traj)
+                    orq.lista_trajetoria.append({"t": time.time(), "x": mensagem_traj["x_m"], "z": mensagem_traj["z_m"],
+                                                 "dz": float(pescoco[2]) - ponto_a[1], "fase": mensagem_traj["fase"]})
             else:
                 ultimo_t = {"lidar": None, "zed": None}
                 #Ponto A, sai none porque kp não tem um pescoço finito 

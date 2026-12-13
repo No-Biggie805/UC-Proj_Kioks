@@ -124,7 +124,7 @@ export function useServidor(
           break
         }
         case 'trajetoria': {
-          const ponto: PontoTrajetoria = { x_m: mensagem.x_m, z_m: mensagem.z_m, fase: mensagem.fase }
+          const ponto: PontoTrajetoria = { x_m: mensagem.x_m, z_m: mensagem.z_m, fase: mensagem.fase, distancia_alvo_m: mensagem.distancia_alvo_m,}
           const lista = trajetoriaRef.current
           lista.push(ponto)
           if (lista.length > MAX_AMOSTRAS) lista.splice(0, lista.length - MAX_AMOSTRAS)

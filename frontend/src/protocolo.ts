@@ -49,6 +49,7 @@ export interface MensagemTrajetoria {
   x_m: number
   z_m: number
   fase: string | null
+  distancia_alvo_m: number
 }
 
 export type PontoTrajetoria = Omit<MensagemTrajetoria, 'tipo'>
