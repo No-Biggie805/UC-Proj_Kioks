@@ -1,6 +1,7 @@
 import tkinter as tk
 import time
 import csv
+import os
 import threading
 from TF02_pro import MotorDados
 
@@ -111,16 +112,16 @@ class LidarSub:
 
         return delta_velocidade/delta_tempo
 
-    def _guardar_csv_tentativa(self):
+    def _guardar_csv_tentativa(self, caminho="tentativa_lidar.csv"):
         with self.lock:
             # tempos = [i["t"] - self.lista_temp[0]["t"] for i in self.lista_temp]
             tempos = [i["t"] - self.t0 for i in self.lista_temp]
 
-            with open("tentativa_lidar.csv", "w", newline="") as f:
+            with open(caminho, "w", newline="") as f:
                 writer = csv.writer(f)
                 writer.writerow(["timestamp", "distancia", "velocidade", "aceleracao"])
                 for i, leitura in enumerate(self.lista_temp):
-                    writer.writerow([f"{tempos[i]:.2f}", f"{leitura["y"]:.2f}",f"{leitura["v"]:.2f}",f"{leitura["a"]:.2f}"])
+                    writer.writerow([f"{tempos[i]:.3f}", f"{leitura["y"]:.2f}",f"{leitura["v"]:.2f}",f"{leitura["a"]:.2f}"])
             #Limpar a lista
             self.lista_temp.clear()
     
@@ -136,8 +137,8 @@ class LidarSub:
     def parar_gravacao(self):
         self.a_gravar = False
 
-    def guardar_csv(self):
-        self._guardar_csv_tentativa()
+    def guardar_csv(self, caminho="tentativa_lidar.csv"):
+        self._guardar_csv_tentativa(caminho)
 
     def get_ultima_amostra(self):
         with self.lock:

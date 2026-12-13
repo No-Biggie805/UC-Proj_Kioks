@@ -279,7 +279,7 @@ class ZedSub:
             # else:
             #     time.sleep(0.01) #Removido pois o loop fora do grab agora +não corre em vazio.
 
-    def _guardar_csv_tentativa(self):
+    def _guardar_csv_tentativa(self, caminho="tentativa_zed.csv"):
         # tentativa = self.lista_temp
         with self.lock:
             # Abrir o ficheiro ainda fora do loop, duhh
@@ -289,7 +289,7 @@ class ZedSub:
             # in self.lista_tempos sem ["t"], porque itera o i no dicionario
             # self.lista_temp[0]["t"], porque a lista não tem chaves e tava a aceder numa chave
 
-            with open("tentativa_zed.csv", "w", newline="") as f:
+            with open(caminho, "w", newline="") as f:
                 writer = csv.writer(f)
                 writer.writerow(["timestamp", "distancia", "velocidade", "aceleracao"]) 
                 for i, leitura in enumerate(self.lista_temp):
@@ -315,8 +315,8 @@ class ZedSub:
     def parar_gravacao(self):
         self.a_gravar = False
 
-    def guardar_csv(self):
-        self._guardar_csv_tentativa()
+    def guardar_csv(self, caminho="tentativa_zed.csv"):
+        self._guardar_csv_tentativa(caminho)
 
     #Emitir as amostras para o WS, função a correr em tempo real.
     def get_ultima_amostra(self):

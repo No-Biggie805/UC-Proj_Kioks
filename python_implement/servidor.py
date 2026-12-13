@@ -28,6 +28,8 @@ import time
 from contextlib import asynccontextmanager
 import numpy as np
 import csv
+import re
+import os
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from PIL import Image
@@ -56,6 +58,7 @@ T_MIN_CADENCIA_S = 2.0            # a cadência ao vivo só aparece depois de ta
 INDICE_PESCOCO = 1                # BODY_18: 1 = NECK; é o ponto da trajetória (vista superior)
 
 _FORMATOS_PIL = {"jpeg": "JPEG", "webp": "WEBP"}
+PASTA_TENTATIVAS = "tentativas_csv"   # relativa à pasta onde o uvicorn corre (python_implement/)
 
 # Comandos da página que o motor aceita mas ainda ignora (pausar não é prioridade).
 COMANDOS_IGNORADOS = {"pausar", "retomar"}
@@ -76,7 +79,6 @@ CAMPOS_RESULTADO_FINAL = (
     "passos",
     "execucao_valida",
 )
-
 
 def detetar_fases(amostras_lidar):
     """amostras_lidar: lista de {"t","y","v","a","d"}. Devolve os instantes (t absoluto, em s) das fronteiras
@@ -214,6 +216,16 @@ def calcular_resultado_final(amostras_lidar, amostras_kp=None):
                                         and resultado["passos"] > 0)
     return resultado
 
+def caminhos_proxima_tentativa():
+    """Devolve (caminho_lidar, caminho_zed) com a data de hoje e o contador seguinte.
+    O contador é o maior número já existente na pasta para o dia de hoje, mais 1."""
+    os.makedirs(PASTA_TENTATIVAS, exist_ok=True)
+    data_hoje = time.strftime("%Y-%m-%d")
+    padrao = re.compile(rf"tentativa_{data_hoje}_(\d+)_(?:lidar|zed)\.csv$")
+    numeros = [int(m.group(1)) for nome in os.listdir(PASTA_TENTATIVAS) if (m := padrao.match(nome))]
+    base = f"tentativa_{data_hoje}_{max(numeros, default=0) + 1:03d}"
+    return (os.path.join(PASTA_TENTATIVAS, f"{base}_lidar.csv"),
+            os.path.join(PASTA_TENTATIVAS, f"{base}_zed.csv"))
 
 # --------------------------------------------------------------------------
 # Orquestrador: estado + comandos
@@ -292,6 +304,9 @@ class Orquestrador:
         self.resultado_final = None   # opção 1: volta a parado e apaga a tentativa da memória
         self.fase_atual = None
         self.estado = "parado"
+        caminho_lidar, caminho_zed = caminhos_proxima_tentativa()
+        self.lidar.guardar_csv(caminho_lidar)
+        self.zed.guardar_csv(caminho_zed)
         return True
 
     def guardar_csv_trajetoria(self):
