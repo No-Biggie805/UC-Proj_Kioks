@@ -16,6 +16,8 @@ Ignora sempre a pasta `C_implement/` — não faz parte deste trabalho.
 - `servidor.py` também tem `detetar_fases`/`fase_atual_de` (fases do teste a partir do LiDAR), `contar_passos` (passos pelos tornozelos da ZED) e `calcular_resultado_final`. As constantes de calibração (`BANDA_VIRAGEM_M`, `T_MIN_PAUSA_S`, `T_PARADO_FIM_S`, `LIMIAR_PASSO_M`, `N_CONFIRMACAO_PASSO`, `COBERTURA_MIN_PASSOS`) estão no topo e ainda por calibrar. `execucao_valida` é uma definição provisória (a prof ainda não definiu o critério). `servidor.py` também envia a mensagem `trajetoria` (pescoço da ZED, `INDICE_PESCOCO`, relativo ao ponto A = primeiro ponto válido depois de Iniciar; `z_m` usa `abs()`) e guarda-a em `Orquestrador.lista_trajetoria` → `tentativa_trajetoria.csv` (com `z_rel_m` com sinal). A página desenha-a em `frontend/src/componentes/TrajetoriaPainel.tsx`.
 - `ZedSub.py` também faz positional + body tracking (BODY_18): `get_ultimo_kp()` dá a pose ao vivo e `get_amostras_kp()` dá os tornozelos durante a gravação (`lista_kp`).
 - `cliente_teste.py`, `teste_zedsub.py` e `teste_motor.py` são scripts de teste com hardware real. `Notas/`, ignorar, são notas soltas. 
+- `python_implement/tentativas_csv/`: CSVs das tentativas guardadas (`tentativa_AAAA-MM-DD_NNN_lidar.csv` e `_zed.csv`), nome gerado por `caminhos_proxima_tentativa()` em `servidor.py`; o contador reinicia todos os dias e o nome ainda vai ter de incluir o utilizador.
+- `zed_ligada`/`sensor_ligado` do `estado` vêm de `ZedSub.esta_ligada()` e `LidarSub.esta_ligado()` (dados nos últimos 1,0 s); o `emissor` reenvia o `estado` quando alguma das duas muda.
 
 ## Como trabalhar comigo
 
