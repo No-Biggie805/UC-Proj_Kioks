@@ -172,7 +172,7 @@ class ZedSub:
                             primeiro_corpo = bodies.body_list[0]
                             kp = primeiro_corpo.keypoint
                             n_validos = np.isfinite(kp).all(axis=1).sum()
-                            print("num_corpos:", n_corpos, "id:", primeiro_corpo.id, "keypoints válidos:", n_validos)
+                            # print("num_corpos:", n_corpos, "id:", primeiro_corpo.id, "keypoints válidos:", n_validos)
                             #n_corpos: Significa o numero de corpos identificados.
                             #id: Identificação do corpo, o body_tracking manteve o corpo seguido do início até ao fim
                             #keypoints: São os pontos que o body_tracking conta no corpo
@@ -273,9 +273,7 @@ class ZedSub:
                                     velocidade = self._calcular_vel(timestamp,valor)
                                     aceleracao = self._calcular_acel(timestamp, velocidade)
                                     self.lista_temp.append({"t":timestamp, "y":valor, "v":velocidade, "a":aceleracao})
-                                    # Esta impressão acontece de forma a que o valor torne-se fixo no terminal
-                                    # print(f"{get_status!r} {valor:.2f} {velocidade:.2f} {aceleracao:.2f}", end='\r')#Devolve o (status e valor da distancia em cru), numa linha só
-                                    print(f"{self.a_gravar} {get_status!r} {valor:.2f} {velocidade:.2f} {aceleracao:.2f}")#Devolve o (status e valor da distancia em cru)
+                                    # print(f"{self.a_gravar} {get_status!r} {valor:.2f} {velocidade:.2f} {aceleracao:.2f}")#Devolve o (status e valor da distancia em cru)
                 else:
                     print(f"Erro no grab(): {repr(grab_status)}")
             # else:

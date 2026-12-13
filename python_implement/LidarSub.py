@@ -55,7 +55,7 @@ class LidarSub:
                             self.y_ref = dist
                         self.lista_temp.append({"y":dist, "t":agora, "v":vel, "a":acel, "d":self.distancia_percorrida})
 
-                        print("Valores LiDAR:"f"{dist:.2f} {vel:.2f} {acel:.2f}")#Devolve o (status e valor da distancia em cru)
+                        # print("Valores LiDAR:"f"{dist:.2f} {vel:.2f} {acel:.2f}")#Devolve o (status e valor da distancia em cru)
             time.sleep(0.01)
 
     def _calcular_vel(self, timestamp, valor): #Os Objetos tempo e dist, passam a locais?
