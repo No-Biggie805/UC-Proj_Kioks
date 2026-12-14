@@ -221,15 +221,21 @@ def caminhos_proxima_tentativa():
     O contador é o maior número já existente na pasta para o dia de hoje, mais 1."""
     os.makedirs(PASTA_TENTATIVAS, exist_ok=True)
     data_hoje = time.strftime("%Y-%m-%d")
-    padrao = re.compile(rf"tentativa_{data_hoje}_(\d+)_(?:lidar|zed)\.csv$")
+    padrao = re.compile(rf"tentativa_{data_hoje}_(\d+)_(?:lidar|zed|trajetoria)\.csv$")
     numeros = [int(m.group(1)) for nome in os.listdir(PASTA_TENTATIVAS) if (m := padrao.match(nome))]
     base = f"tentativa_{data_hoje}_{max(numeros, default=0) + 1:03d}"
     return (os.path.join(PASTA_TENTATIVAS, f"{base}_lidar.csv"),
-            os.path.join(PASTA_TENTATIVAS, f"{base}_zed.csv"))
+            os.path.join(PASTA_TENTATIVAS, f"{base}_zed.csv"),
+            os.path.join(PASTA_TENTATIVAS, f"{base}_trajetoria.csv"))
 
 # --------------------------------------------------------------------------
 # Orquestrador: estado + comandos
 # --------------------------------------------------------------------------
+#Orquestrador é a classe que fica entre a página e o motor (LidarSub e ZedSub).
+#Recebe os comandos da página e só os executa se o estado atual (parado / a_gravar / terminado) o permitir;
+#No iniciar, também exige dados recentes da ZED e do LiDAR. Se recusar, devolve False e o estado não muda. (Função de proteção)
+#Se aceitar, chama iniciar_gravacao / parar_gravacao / guardar_csv nos dois subs e atualiza o estado.
+
 class Orquestrador:
     def __init__(self, lidar, zed):
         self.lidar = lidar
@@ -244,9 +250,8 @@ class Orquestrador:
         return {
             "tipo": "estado",
             "estado_tentativa": self.estado,
-            "zed_ligada": True,       # sempre verdadeiros para já
-            "sensor_ligado": True,
             "fase_atual": self.fase_atual,
+            #Anteriormente a ter sempre a true, agora os sensores têm verificação de estado.
             "zed_ligada": self.zed.esta_ligada(),
             "sensor_ligado": self.lidar.esta_ligado(),
         }
@@ -301,20 +306,18 @@ class Orquestrador:
     def guardar_resultado(self):
         if self.estado != "terminado":
             return False
-        self.lidar.guardar_csv()
-        self.zed.guardar_csv()
-        self.guardar_csv_trajetoria()
+        caminho_lidar, caminho_zed, caminho_trajetoria = caminhos_proxima_tentativa()
+        self.guardar_csv_trajetoria(caminho_trajetoria)
+        self.lidar.guardar_csv(caminho_lidar)
+        self.zed.guardar_csv(caminho_zed)
         self.resultado_final = None   # opção 1: volta a parado e apaga a tentativa da memória
         self.fase_atual = None
         self.estado = "parado"
-        caminho_lidar, caminho_zed = caminhos_proxima_tentativa()
-        self.lidar.guardar_csv(caminho_lidar)
-        self.zed.guardar_csv(caminho_zed)
         return True
 
-    def guardar_csv_trajetoria(self):
+    def guardar_csv_trajetoria(self, caminho="tentativa_trajetoria.csv"):
         t0 = self.lidar.t0            # mesmo t0 do tentativa_lidar.csv (o da ZED difere uns ms)
-        with open("tentativa_trajetoria.csv", "w", newline="", encoding="utf-8") as f:
+        with open(caminho, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(["timestamp", "x_m", "z_m", "z_rel_m", "fase"])
             for p in self.lista_trajetoria:
