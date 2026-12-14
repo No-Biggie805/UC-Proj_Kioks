@@ -19,6 +19,8 @@ Ignora sempre a pasta `C_implement/` — não faz parte deste trabalho.
 - `cliente_teste.py`, `teste_zedsub.py` e `teste_motor.py` são scripts de teste com hardware real. `Notas/`, ignorar, são notas soltas. 
 - `python_implement/tentativas_csv/`: CSVs das tentativas guardadas (`tentativa_AAAA-MM-DD_NNN_lidar.csv` e `_zed.csv`), nome gerado por `caminhos_proxima_tentativa()` em `servidor.py`; o contador reinicia todos os dias e o nome ainda vai ter de incluir o utilizador.
 - `zed_ligada`/`sensor_ligado` do `estado` vêm de `ZedSub.esta_ligada()` e `LidarSub.esta_ligado()` (dados nos últimos 1,0 s); o `emissor` reenvia o `estado` quando alguma das duas muda.
+- `frontend/vite.config.ts`: o dev server só escuta em `127.0.0.1`; para expor à rede definir `HOST_DEV=0.0.0.0`. Vite tem de ser ≥ 6.4.6 (CVE-2026-140097).
+- `Orquestrador.iniciar()` recusa (só print no terminal) quando `zed_ligada` ou `sensor_ligado` é `False`.
 
 ## Como trabalhar comigo
 
