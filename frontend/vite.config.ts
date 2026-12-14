@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+// Por omissão o dev server só aceita ligações da própria máquina: o Vite < 6.4.6 tinha
+// execução remota de código em servidores expostos à rede (CVE-2026-140097).
+// Para o expor (ex.: o ecrã do quiosque noutra máquina) define-se HOST_DEV=0.0.0.0.
+const hostServidor = process.env.HOST_DEV ?? '127.0.0.1'
 export default defineConfig({
   plugins: [react()],
   server: {
