@@ -159,6 +159,9 @@ class LidarSub:
         with self.lock:
             return list(self.lista_temp) 
 
+    def esta_ligado(self):
+        return self.sensor.esta_ligado()    
+
     def alternar_gravacao(self):
         if not self.a_gravar:
             #Ramo de começar a gravar!!

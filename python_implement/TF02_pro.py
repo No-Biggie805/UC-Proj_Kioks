@@ -9,6 +9,7 @@ import serial
 
 class MotorDados:
     TIMEOUT_SEM_PACOTE = 1.0 #sem nenhum pacote valido durante este tempo -> fecha e reabre a porta
+    T_MAX_SEM_DADOS_S = 1.0 #sem pacote válido durante mais do que isto, o sensor conta como desligado
     def __init__(self, porta = '/dev/ttyUSB0', baud_rate = 115200):
         print(f"A ligar ao sensor na porta {porta} a {baud_rate} bps..")
         self.porta = porta
@@ -17,8 +18,9 @@ class MotorDados:
         self.distancia = 0
         self.forca = 0
         self.temperatura = 0
+        self.ultima_leitura = None #instante (time.monotonic) do último pacote com checksum válido
         self.running = True
-        self.t_ultimo_pacote = time.time() #instante do último pacote com checksum válido
+        self.t_ultimo_pacote = time.monotonic() #instante do último pacote com checksum válido
 
         #Tarefa de fundo para nao travar a GUI
         self.thread = threading.Thread(target=self._read_loop, daemon=True)
@@ -30,6 +32,9 @@ class MotorDados:
         buffer_dados = b'' #b'' para guardar bytes puros (HEX)
 
         while self.running:
+            if not self.ser.is_open: #porta fechada (a reabertura anterior falhou, ex.: cabo ainda fora): tenta outra vez antes de ler
+                buffer_dados = self._reabrir_porta()
+                continue
             try:
                 if self.ser.in_waiting > 0:
                     buffer_dados += self.ser.read(self.ser.in_waiting) #preencher o buffer no canal do serial
@@ -59,13 +64,14 @@ class MotorDados:
                         self.distancia = pacote[2] + (256 * pacote[3])
                         self.forca = pacote[4] + (256 * pacote[5])
                         self.temperatura = (pacote[6] + (256 * pacote[7]))/8 - 256 #Temp = temp/8 - 256; onde temp é composto do que está dentro do valor total da palavra de 16bits 
-                        self.t_ultimo_pacote = time.time()
+                        self.ultima_leitura = time.monotonic()
+                        self.t_ultimo_pacote = time.monotonic()
                 #Watchdog: quando a porta abrir mas não chegam pacotes válidos
-                if time.time() - self.t_ultimo_pacote > self.TIMEOUT_SEM_PACOTE:
+                if time.monotonic() - self.t_ultimo_pacote > self.TIMEOUT_SEM_PACOTE:
                     buffer_dados = self._reabrir_porta()
             except (serial.SerialException, OSError) as e:
                 print(f"Erro ao abrir porta série: {e}")
-                buffer_dados = _reabrir_porta()
+                buffer_dados = self._reabrir_porta()
             time.sleep(0.01) #Pequena pausa antes de voltar ao serial, isto evita maior uso da CPU em ciclos vazios
 
     def _reabrir_porta(self):
@@ -80,7 +86,7 @@ class MotorDados:
             self.ser.reset_input_buffer()
         except serial.SerialException as e:
             print(f"Falha ao reabrir a porta: {e}")
-        self.t_ultimo_pacote = time.time() #dá mais TIMEOUT_SEM_PACOTE_S antes da próxima tentativa
+        self.t_ultimo_pacote = time.monotonic() #dá mais TIMEOUT_SEM_PACOTE antes da próxima tentativa
         return b'' #o buffer _dados antigo é descartado
 
     def get_distancia(self):
@@ -89,6 +95,10 @@ class MotorDados:
         return self.forca
     def get_temperatura(self):
         return self.temperatura
+    def esta_ligado(self):
+        if self.ultima_leitura is None:
+            return False
+        return time.monotonic() - self.ultima_leitura < self.T_MAX_SEM_DADOS_S
 
     def fechar(self):
         #1. Pôr a flag do ciclo a falso

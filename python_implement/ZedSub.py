@@ -31,6 +31,7 @@ Para tal temos isto então estruturado da seguinte forma:
 """
 class ZedSub:
     OFFSET_ZED_M = 0.028 #Constante da classe em metros
+    T_MAX_SEM_DADOS_S = 1.0 #sem grab() com sucesso durante mais do que isto, a câmara conta como desligada
     LIMITE_SALTO_M = 1.5
     TOLERANCIA_M = 0.5
     N_CONFIRMACAO = 15
@@ -106,6 +107,7 @@ class ZedSub:
         self.numero_tentativa = 1
         self.usar_body_tracking = True #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
         self.ultimo_kp = None
+        self.ultimo_grab_ok = None #instante (time.monotonic) do último grab() com sucesso
         self.lista_kp = [] #série dos tornozelos durante a gravação, para contar os passos no servidor.py
         self.ultima_qualidade = None #{"validos": nº de keypoints finitos (de 18), "confianca": 0-100 do SDK}, None sem corpo
 
@@ -146,6 +148,7 @@ class ZedSub:
             if (grab_status == sl.ERROR_CODE.SUCCESS):
                 # Agora para buscar a imagem, parecido com o depth
                 self.zed.retrieve_image(image, sl.VIEW.LEFT)
+                self.ultimo_grab_ok = time.monotonic()
                 frame = image.get_data()
                 #incializar a cópia do frame fora do with lock. Mais rápido do que se for dentro.
                 frame_copia = frame.copy()
@@ -157,6 +160,8 @@ class ZedSub:
                 
                 #Para o body tracking (TEMPORARIO, DEPOIS VAI DEPENDER NUMA FLAG PARA O 3.2)
                 kp_copia = None #cópia é criado localmente antes de tudo
+                qualidade_copia = None
+                
                 if self.usar_body_tracking:
                     t_antes_retrive = time.perf_counter()
                     grab_body_status = self.zed.retrieve_bodies(bodies, body_runtime_parameters)
@@ -213,6 +218,10 @@ class ZedSub:
                                               "pd": [float(c) for c in td] if ok_d else None,
                                               "pe": [float(c) for c in te] if ok_e else None,
                                               "pn": [float(c) for c in tn] if ok_n else None})
+            else:
+                #quando grab falha (ex: câmera desliga), isto evita o ciclo de rodar em pausa:
+                time.sleep(0.01)
+                
                 
             if self.a_gravar: #Se for verdadeiro
                 # 1 -> grab() -> se sucesso
@@ -274,10 +283,8 @@ class ZedSub:
                                     aceleracao = self._calcular_acel(timestamp, velocidade)
                                     self.lista_temp.append({"t":timestamp, "y":valor, "v":velocidade, "a":aceleracao})
                                     # print(f"{self.a_gravar} {get_status!r} {valor:.2f} {velocidade:.2f} {aceleracao:.2f}")#Devolve o (status e valor da distancia em cru)
-                else:
-                    print(f"Erro no grab(): {repr(grab_status)}")
-            # else:
-            #     time.sleep(0.01) #Removido pois o loop fora do grab agora +não corre em vazio.
+                # else:
+                #     print(f"Erro no grab(): {repr(grab_status)}")
 
     def _guardar_csv_tentativa(self, caminho="tentativa_zed.csv"):
         # tentativa = self.lista_temp
@@ -434,6 +441,11 @@ class ZedSub:
 
     def get_ultimo_kp(self):
         return self.ultimo_kp 
+    
+    def esta_ligada(self):
+        if self.ultimo_grab_ok is None:
+            return False
+        return time.monotonic() - self.ultimo_grab_ok < self.T_MAX_SEM_DADOS_S
     
     def get_ultima_qualidade(self):
         return self.ultima_qualidade

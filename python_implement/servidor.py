@@ -247,6 +247,8 @@ class Orquestrador:
             "zed_ligada": True,       # sempre verdadeiros para já
             "sensor_ligado": True,
             "fase_atual": self.fase_atual,
+            "zed_ligada": self.zed.esta_ligada(),
+            "sensor_ligado": self.lidar.esta_ligado(),
         }
 
     # Cada comando devolve True se o estado mudou, False se foi rejeitado.
@@ -425,6 +427,7 @@ async def emissor(app):
 
     #flag que registado o estado do corpo, body tracking shenanigans..
     havia_corpo = False
+    ultima_ligacao = None   #(zed_ligada, sensor_ligado) da última vez que se enviou o `estado`
     ponto_a = None                             # (x, z) do pescoço no ponto A; None até haver o 1.º ponto válido da tentativa
 
     while True:
@@ -433,6 +436,11 @@ async def emissor(app):
 
         if ligacoes.ativas:                    # sem páginas ligadas não gasta CPU a codificar
             mensagens = []
+
+            ligacao_atual = (orq.zed.esta_ligada(), orq.lidar.esta_ligado())
+            if ligacao_atual != ultima_ligacao:
+                ultima_ligacao = ligacao_atual
+                mensagens.append(orq.mensagem_estado())
 
             frame = orq.zed.get_ultimo_frame()
             frame_depth = orq.zed.get_ultimo_frame_depth()
