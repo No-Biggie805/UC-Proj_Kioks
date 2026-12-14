@@ -267,15 +267,16 @@ class Orquestrador:
         return True
 
     def iniciar(self):
-        # # distancia_atual_m = self.lidar.sensor.get_distancia()/100
-        # distancia_atual_m = 10
-        # print(f"Distância_atual:{distancia_atual_m}m")
-        # if distancia_atual_m > self.distancia_alvo_m or distancia_atual_m < 0:
-        #     print(f"Distância_atual:{distancia_atual_m}m | Distancia alvo: {self.distancia_alvo_m} | Tolerancia: {0.3}")
-        #     return False #O iniciar é um bool e no caso da distância alvo, só continua se o mesmo for satisfeito
-
         if self.estado == "a_gravar":
             return False
+        
+        #Recusa se algum dos sensores estiver desligado (sem dados nos últimos T_MAX_SEM_DADOS_S)
+        zed_ligada = self.zed.esta_ligada()
+        sensor_ligado = self.lidar.esta_ligado()
+        if not (zed_ligada and sensor_ligado):
+            print(f"Iniciar recusado: zed_ligada={zed_ligada} | sensor_ligado={sensor_ligado}")
+            return False
+
         # estado parado, ou terminado com tentativa por guardar -> é descartada
         # (os iniciar_gravacao() de cada sub fazem clear() da lista_temp).
         self.resultado_final = None
