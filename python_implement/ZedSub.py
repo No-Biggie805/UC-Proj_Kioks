@@ -110,6 +110,8 @@ class ZedSub:
         self.ultimo_grab_ok = None #instante (time.monotonic) do último grab() com sucesso
         self.lista_kp = [] #série dos tornozelos durante a gravação, para contar os passos no servidor.py
         self.ultima_qualidade = None #{"validos": nº de keypoints finitos (de 18), "confianca": 0-100 do SDK}, None sem corpo
+        self.id_corpo_alvo = None #id do corpo seguido durante a gravação; fixado na 1.ª frame com corpos depois do iniciar
+        self.distancia_referencia_m = None #distância do LiDAR no iniciar (m); None fora da gravação
 
         # Tarefa de fundo para não bloquear o input() da thread principal
         self.thread = threading.Thread(target=self._read_loop, daemon=True)
@@ -173,18 +175,15 @@ class ZedSub:
                     if grab_body_status == sl.ERROR_CODE.SUCCESS:
                         n_corpos = len(bodies.body_list)
                         #Vou então a condição, para prosseguir..
-                        if n_corpos > 0:
-                            primeiro_corpo = bodies.body_list[0]
-                            kp = primeiro_corpo.keypoint
+                        #Agora temos corpo escolhido. Não 2, não 3. Escolhido!
+                        corpo_escolhido = self._escolher_corpo(bodies.body_list) if n_corpos > 0 else None
+                        if corpo_escolhido is not None:
+                            kp = corpo_escolhido.keypoint
                             n_validos = np.isfinite(kp).all(axis=1).sum()
-                            # print("num_corpos:", n_corpos, "id:", primeiro_corpo.id, "keypoints válidos:", n_validos)
-                            #n_corpos: Significa o numero de corpos identificados.
-                            #id: Identificação do corpo, o body_tracking manteve o corpo seguido do início até ao fim
-                            #keypoints: São os pontos que o body_tracking conta no corpo
                             
-                            #Fazer a cópia, aqui! Faz a cópia do keypoint do primeiro corpo
-                            kp_copia = kp.copy() #kp tem essa informação: keypoint do primeiro corpo
-                            qualidade_copia = {"validos": int(n_validos), "confianca": float(primeiro_corpo.confidence)}
+                            #Fazer a cópia, aqui! Faz a cópia do keypoint do corpo escolhido
+                            kp_copia = kp.copy() #kp tem essa informação: keypoint do corpo escolhido
+                            qualidade_copia = {"validos": int(n_validos), "confianca": float(corpo_escolhido.confidence)}
                     else:
                         print("Erro em retrieve bodies")
                 #Append fora do if flag, quando os tempos do grab e retrieve ambos estão fora.
@@ -308,7 +307,7 @@ class ZedSub:
         pass
 
     #Estas três funções também são necessárias pois o claude no servidor.py declarou o método para as chamar, se não tiver dá erro.
-    def iniciar_gravacao(self):
+    def iniciar_gravacao(self, distancia_lidar_m=None):
         #why no init e aqui também? Por causa da gravação resetar?
         self.rejeitadas_seguidas = 0
         self.ultima_rejeitada = None
@@ -317,10 +316,14 @@ class ZedSub:
             self.lista_temp.clear()
             self.t0 = time.time()
             self.lista_kp.clear()
+            self.id_corpo_alvo = None
+            self.distancia_referencia_m = distancia_lidar_m
         self.a_gravar = True
 
     def parar_gravacao(self):
         self.a_gravar = False
+        self.id_corpo_alvo = None
+        self.distancia_referencia_m = None
 
     def guardar_csv(self, caminho="tentativa_zed.csv"):
         self._guardar_csv_tentativa(caminho)
@@ -377,6 +380,36 @@ class ZedSub:
         # 4. Fechar de forma limpa
         print("Câmara fechada com segurança.")
         pass
+
+    def _escolher_corpo(self, body_list):
+        """Corpo usado nesta frame. Fora da gravação, ou sem distância de referência: body_list[0].
+        Em gravação: fixa o id do corpo cujo z do pescoço está mais perto da distância do LiDAR (1.ª frame com corpos)
+        e depois segue só esse id; None se esse id não estiver na lista (nunca passa para outro corpo)."""
+        if not self.a_gravar or self.distancia_referencia_m is None:
+            return body_list[0]
+
+        if self.id_corpo_alvo is None:
+            melhor = None
+            menor_diferenca = None
+            for corpo in body_list:
+                pescoco = corpo.keypoint[sl.BODY_18_PARTS.NECK.value]
+                if not np.isfinite(pescoco).all():
+                    continue
+                diferenca = abs(float(pescoco[2]) - self.distancia_referencia_m)
+                if menor_diferenca is None or diferenca < menor_diferenca:
+                    melhor = corpo
+                    menor_diferenca = diferenca
+            if melhor is None:
+                return None
+            self.id_corpo_alvo = melhor.id
+            z_pescoco = float(melhor.keypoint[sl.BODY_18_PARTS.NECK.value][2])
+            print(f"Corpo alvo: id={melhor.id} | {len(body_list)} corpos | pescoco z={z_pescoco:.2f}| LiDAR={self.distancia_referencia_m:.2f} m | diferença={menor_diferenca:.2f} m")
+            return melhor
+
+        for corpo in body_list:
+            if corpo.id == self.id_corpo_alvo:
+                return corpo
+        return None
 
     def _calcular_vel(self, timestamp, valor):
         janela = 0.5

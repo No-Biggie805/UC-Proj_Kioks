@@ -287,8 +287,9 @@ class Orquestrador:
         self.resultado_final = None
         self.fase_atual = "Início"
         self.lista_trajetoria.clear()
+        distancia_lidar_m = self.lidar.sensor.get_distancia() / 100
         self.lidar.iniciar_gravacao()
-        self.zed.iniciar_gravacao()
+        self.zed.iniciar_gravacao(distancia_lidar_m) # zed passa a receber a distância do lidar em metros como o LidarSub já faz com get_distancia()/100, este parâmetro no entanto não substitui distância do lidar pela do zed.
         self.estado = "a_gravar"
         return True
 
