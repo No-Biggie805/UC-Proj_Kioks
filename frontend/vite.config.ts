@@ -8,7 +8,7 @@ const hostServidor = process.env.HOST_DEV ?? '127.0.0.1'
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '0.0.0.0',
+    host: hostServidor,
     port: 5173,
     strictPort: true,
     // Bind mounts não propagam eventos de ficheiros em todos os hosts.
