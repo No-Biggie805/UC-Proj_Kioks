@@ -35,8 +35,12 @@ class ZedSub:
     LIMITE_SALTO_M = 1.5
     TOLERANCIA_M = 0.5
     N_CONFIRMACAO = 15
+    TIMEOUT_REABRIR_S = 3.0 #sem grab() com sucesso durante mais do que isto -> fecha e reabre a câmara
+    N_TENTATIVAS_ABRIR = 3 #tentativas de open() no arranque antes de desistir
+    REABERTURAS_ANTES_DE_REBOOT = 2 #na reabertura seguida com este número (sem grab() com sucesso pelo meio) faz sl.Camera.reboot(0), uma só vez por episódio
+    T_ESPERA_REBOOT_S = 8.0 #tempo para a câmara voltar a enumerar depois do reboot (valor provisório, medir)
     
-    def __init__(self, camera_resolution=sl.RESOLUTION.HD720, fps=60):
+    def __init__(self, camera_resolution=sl.RESOLUTION.HD720, fps=60, esperar_camara=False):
         self.zed = sl.Camera() 
         self.lock = threading.Lock()
         self.rejeitadas_seguidas = 0
@@ -53,12 +57,51 @@ class ZedSub:
         # Nota: a comparação correta é ">" e não "!=" — no enum ERROR_CODE,
         # valores abaixo de SUCCESS são warnings toleráveis, não falhas.
         # É o padrão usado nos exemplos oficiais da Stereolabs.
-        self.status = self.zed.open(self.init_params)
+
+        #A câmara às vezes falha à 1.ª tentativa (reconectar o USB resolve): tenta N_TENTATIVAS_ABRIR vezes antes de desistir
+        for tentativa in range(self.N_TENTATIVAS_ABRIR):
+            self.status = self.zed.open(self.init_params)
+            if self.status <= sl.ERROR_CODE.SUCCESS:
+                break
+            print(f"ZED open() tentativa {tentativa + 1}/{self.N_TENTATIVAS_ABRIR}: {self.status!r}")
+            self.zed.close()
+            time.sleep(2)
+        
         if self.status > sl.ERROR_CODE.SUCCESS:
             # print(f"Erro ao abrir a câmara: {repr(self.status)}")
             self.zed.close()
-            raise ConnectionError(f"Erro ao abrir a câmara: {repr(self.status)}") # Este erro vai parecer um erro de prompt, mas é mesmo de conecção
+            if not esperar_camara:
+                raise ConnectionError(f"Erro ao abrir a câmara: {repr(self.status)}") # Este erro vai parecer um erro de prompt, mas é mesmo de conecção
+            raise ConnectionError(f"ZED não abriu ({self.status!r}); o servidor arranca na mesma e a _read_loop vai tentar reabrir") # Este erro vai parecer um erro de prompt, mas é mesmo de conecção
             # return
+        
+        #Ativar a camera se o status deu sucesso
+        if self.status <= sl.ERROR_CODE.SUCCESS:
+            self._ativar_tracking()
+
+        self.running = True
+        self.a_gravar = False
+        self.lista_temp = []
+        self.t0 = None #inicializar t0 em cima pois o alinhamento é composto por várias partes do programa.
+        self.ultimo_frame = None
+        self.ultimo_frame_depth = None
+        self.numero_tentativa = 1
+        self.usar_body_tracking = True #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
+        self.ultimo_kp = None
+        self.ultimo_grab_ok = None #instante (time.monotonic) do último grab() com sucesso
+        self.t_ultimo_sucesso = time.monotonic() #instante do último grab() com sucesso (ou da última tentativa de reabrir); só para o watchdog
+        self.reaberturas_seguidas = 0 
+        self.lista_kp = [] #série dos tornozelos durante a gravação, para contar os passos no servidor.py
+        self.ultima_qualidade = None #{"validos": nº de keypoints finitos (de 18), "confianca": 0-100 do SDK}, None sem corpo
+        self.id_corpo_alvo = None #id do corpo seguido durante a gravação; fixado na 1.ª frame com corpos depois do iniciar
+        self.distancia_referencia_m = None #distância do LiDAR no iniciar (m); None fora da gravação
+
+        # Tarefa de fundo para não bloquear o input() da thread principal
+        self.thread = threading.Thread(target=self._read_loop, daemon=True)
+        self.thread.start()
+    
+    def _ativar_tracking(self): 
+        #Câmara já aberta: liga positional tracking e body tracking (levanta ConnectionError se falhar, como antes)
 
         #Primeira abordagem será direta a correr, depois no passo 3.2 isto pode mudar, ou isso será só na ativação
         #1º: positional tracking
@@ -98,25 +141,6 @@ class ZedSub:
         print(f"Resolução configurada: {info.camera_configuration.resolution.width}x{info.camera_configuration.resolution.height}")
         print(f"FPS configurado: {info.camera_configuration.fps}")
 
-        self.running = True
-        self.a_gravar = False
-        self.lista_temp = []
-        self.t0 = None #inicializar t0 em cima pois o alinhamento é composto por várias partes do programa.
-        self.ultimo_frame = None
-        self.ultimo_frame_depth = None
-        self.numero_tentativa = 1
-        self.usar_body_tracking = True #Atualmente placeholder, não esquecer de mudar futuramente o estado para o do parâmetro da função
-        self.ultimo_kp = None
-        self.ultimo_grab_ok = None #instante (time.monotonic) do último grab() com sucesso
-        self.lista_kp = [] #série dos tornozelos durante a gravação, para contar os passos no servidor.py
-        self.ultima_qualidade = None #{"validos": nº de keypoints finitos (de 18), "confianca": 0-100 do SDK}, None sem corpo
-        self.id_corpo_alvo = None #id do corpo seguido durante a gravação; fixado na 1.ª frame com corpos depois do iniciar
-        self.distancia_referencia_m = None #distância do LiDAR no iniciar (m); None fora da gravação
-
-        # Tarefa de fundo para não bloquear o input() da thread principal
-        self.thread = threading.Thread(target=self._read_loop, daemon=True)
-        self.thread.start()
-
     def _read_loop(self):
         # Definir os paremetros que vao ler a profundidade e a imagem
         depth = sl.Mat()
@@ -151,6 +175,8 @@ class ZedSub:
                 # Agora para buscar a imagem, parecido com o depth
                 self.zed.retrieve_image(image, sl.VIEW.LEFT)
                 self.ultimo_grab_ok = time.monotonic()
+                self.t_ultimo_sucesso = time.monotonic()
+                self.reaberturas_seguidas = 0
                 frame = image.get_data()
                 #incializar a cópia do frame fora do with lock. Mais rápido do que se for dentro.
                 frame_copia = frame.copy()
@@ -224,6 +250,9 @@ class ZedSub:
             else:
                 #quando grab falha (ex: câmera desliga), isto evita o ciclo de rodar em pausa:
                 time.sleep(0.01)
+                #Quando falha o grab, pode ser derivado a perder a conexão da câmera. Para isso vai se aguardar até voltar a estabelecer a conexão
+                if time.monotonic() - self.t_ultimo_sucesso > self.TIMEOUT_REABRIR_S:
+                    self._reabrir_camara()
                 
                 
             if self.a_gravar: #Se for verdadeiro
@@ -384,6 +413,38 @@ class ZedSub:
         # 4. Fechar de forma limpa
         print("Câmara fechada com segurança.")
         pass
+    
+    #Para quando a câmera foi desconectada
+    def _reabrir_camara(self):
+        #Chamado pela própria _read_loop (a mesma thread que faz grab()), por isso o SDK nunca é chamado por duas threads ao mesmo tempo
+        self.reaberturas_seguidas += 1 #(passo 4)
+        print("ZED sem grab() com sucesso, a reabrir a câmara..")
+        try:
+            self.zed.disable_body_tracking()
+            self.zed.disable_positional_tracking()
+        except Exception as e:
+            print(f"Erro ao desligar o tracking (ignorado): {e}")
+        self.zed.close()
+        if self.reaberturas_seguidas == self.REABERTURAS_ANTES_DE_REBOOT: #(passo 4)
+            self._reiniciar_camara() #(passo 4)
+        time.sleep(0.5)
+        if self.running:
+            status = self.zed.open(self.init_params)
+            if status > sl.ERROR_CODE.SUCCESS:
+                print(f"Falha ao reabrir a câmara: {status!r}")
+                self.zed.close()
+            else:
+                try:
+                    self._ativar_tracking()
+                except ConnectionError as e: #o _ativar_tracking já fez zed.close() antes de levantar
+                    print(f"Falha ao reativar o tracking: {e}")
+        self.t_ultimo_sucesso = time.monotonic() #dá mais TIMEOUT_REABRIR_S antes da próxima tentativa
+    
+    #Para situações quando o SDK perder a câmera.. Como quando se encontra do nada o erro: CAMERA STREAM FAILED TO START
+    def _reiniciar_camara(self):
+        #Reinicia o firmware da ZED pelo SDK (testado à mão: devolve SUCCESS). A câmara cai do bus e volta com outro número de dispositivo USB.
+        print(f"sl.Camera.reboot(0): {sl.Camera.reboot(0)!r}")
+        time.sleep(self.T_ESPERA_REBOOT_S)
 
     def _escolher_corpo(self, body_list):
         """Corpo usado nesta frame. Fora da gravação, ou sem distância de referência: body_list[0].
