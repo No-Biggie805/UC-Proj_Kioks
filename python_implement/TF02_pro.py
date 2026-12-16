@@ -75,7 +75,7 @@ class MotorDados:
             time.sleep(0.01) #Pequena pausa antes de voltar ao serial, isto evita maior uso da CPU em ciclos vazios
 
     def _reabrir_porta(self):
-        print("Sem pacotes válidos, a reabrir a porta série..")
+        print("Sem pacotes válidos, a reabrir a porta série do LiDAR..")
         try:
             self.ser.close()
         except Exception:
