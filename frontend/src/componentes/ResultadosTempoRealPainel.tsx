@@ -6,6 +6,9 @@ interface Props {
 }
 
 export function ResultadosTempoRealPainel({ amostra }: Props) {
+  // Sem corpo, o servidor envia keypoints_validos a null (contrato em protocolo.ts); undefined = ainda não há amostra do LiDAR.
+  const keypointsValidos = amostra?.keypoints_validos
+  const saiuDoCampo = keypointsValidos === undefined ? '—' : keypointsValidos === null ? 'Sim' : 'Não'
   const itens: { rotulo: string; valor: string; porImplementar?: boolean }[] = [
     { rotulo: 'Distância percorrida',
       valor: amostra?.distancia_percorrida_m !== undefined ? `${amostra.distancia_percorrida_m.toFixed(2)} m` : '—',
@@ -22,6 +25,7 @@ export function ResultadosTempoRealPainel({ amostra }: Props) {
     { rotulo: 'Cadência (passos)', valor: amostra?.cadencia !== undefined && amostra.cadencia !== null ? `${amostra.cadencia.toFixed(0)} /min` : '—',},
     { rotulo: 'Qualidade tracking (Confidence, usa SDK)', valor: amostra?.confianca_tracking !== undefined && amostra.confianca_tracking !== null ? `${amostra.confianca_tracking.toFixed(0)} %` : '—',},
     { rotulo: 'Qualidade tracking (Keypoints válidos)', valor: amostra?.keypoints_validos !== undefined && amostra.keypoints_validos !== null ? `${amostra.keypoints_validos} de 18` : '—',},
+    { rotulo: 'Saiu do campo de visão?', valor: saiuDoCampo },
   ]
 
   return (

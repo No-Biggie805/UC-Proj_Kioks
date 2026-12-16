@@ -76,7 +76,7 @@ class ZedSub:
         #2º: Body tracking
         body_params = sl.BodyTrackingParameters()
         #exemplo ->body params: tem a classe BODY_TRACKING_MODEL e membro HUMAN_BODY_FAST
-        body_params.detection_model = sl.BODY_TRACKING_MODEL.HUMAN_BODY_FAST
+        body_params.detection_model = sl.BODY_TRACKING_MODEL.HUMAN_BODY_ACCURATE
         body_params.body_format = sl.BODY_FORMAT.BODY_18
         #Atribuir estado apesar de já ser atribuida, para ficar igual aos outros.
         body_params.enable_tracking = True
@@ -217,6 +217,10 @@ class ZedSub:
                                               "pd": [float(c) for c in td] if ok_d else None,
                                               "pe": [float(c) for c in te] if ok_e else None,
                                               "pn": [float(c) for c in tn] if ok_n else None})
+                    elif self.a_gravar:
+                        #Quando corpo sai da zona do body tracking, 'grab_status' continua 'SUCCESS', mas kp_copia ficou none. Esvazia-se todos kps da lista, como invalidação do teste (body tracking é fulcral para os resultados dos testes)
+                        self.lista_kp.append({"t":time.time(), "zd": None, "ze": None, "pd": None, "pe": None, "pn": None})
+                        #TEMPORARIO: vai ficar comentado. Até ver maneira de conseguir um tracking mais accurate e quando existir mecanismo de seguir o utilizador.
             else:
                 #quando grab falha (ex: câmera desliga), isto evita o ciclo de rodar em pausa:
                 time.sleep(0.01)
