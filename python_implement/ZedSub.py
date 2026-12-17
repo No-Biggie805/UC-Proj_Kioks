@@ -246,7 +246,7 @@ class ZedSub:
                     elif self.a_gravar:
                         #Quando corpo sai da zona do body tracking, 'grab_status' continua 'SUCCESS', mas kp_copia ficou none. Esvazia-se todos kps da lista, como invalidação do teste (body tracking é fulcral para os resultados dos testes)
                         self.lista_kp.append({"t":time.time(), "zd": None, "ze": None, "pd": None, "pe": None, "pn": None})
-                        #TEMPORARIO: vai ficar comentado. Até ver maneira de conseguir um tracking mais accurate e quando existir mecanismo de seguir o utilizador.
+                        #TEMPORARIO: pode vir a ficar comentado. Até ver maneira de conseguir um tracking mais accurate e quando existir mecanismo de seguir o utilizador. Isso pode incluir os parâmetros da página tbm.
             else:
                 #quando grab falha (ex: câmera desliga), isto evita o ciclo de rodar em pausa:
                 time.sleep(0.01)
