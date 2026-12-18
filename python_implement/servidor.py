@@ -56,6 +56,7 @@ N_CONFIRMACAO_PASSO = 3           # frames seguidos fora da zona morta, do mesmo
 COBERTURA_MIN_PASSOS = 0.5        # fração mínima de frames com os dois tornozelos válidos; abaixo disto `passos` fica nulo
 T_MIN_CADENCIA_S = 2.0            # a cadência ao vivo só aparece depois de tanto tempo desde o início do movimento (antes, 1 passo dava valores absurdos
 INDICE_PESCOCO = 1                # BODY_18: 1 = NECK; é o ponto da trajetória (vista superior)
+JANELA_VELOCIDADE_S = 0.5         # mesma janela do _calcular_vel do LidarSub
 
 _FORMATOS_PIL = {"jpeg": "JPEG", "webp": "WEBP"}
 PASTA_TENTATIVAS = "tentativas_csv"   # relativa à pasta onde o uvicorn corre (python_implement/)
@@ -143,6 +144,42 @@ def fase_atual_de(amostras_lidar):
         return "Fim"
     return "Volta"
 
+def amostras_fase_de_trajetoria(lista_trajetoria):
+    """lista_trajetoria: lista de {"t","x","z","dz","fase"} do Orquestrador (pescoço da ZED, relativo ao ponto A).
+    Devolve a lista de {"t","y","d"} que o detetar_fases espera, mas sobre o pescoço e não sobre o LiDAR:
+    "y" = dz (z do pescoço relativo a A, com sinal, em m) e "d" = distância percorrida, somada só quando o
+    deslocamento desde a última referência passa LIMIAR_MOVIMENTO_M (a mesma regra que o LidarSub usa para o "d" dele)."""
+    amostras = []
+    distancia = 0.0
+    y_ref = None
+    for ponto in lista_trajetoria:
+        y = ponto["dz"]
+        if y_ref is None:
+            y_ref = y
+        elif abs(y - y_ref) >= LIMIAR_MOVIMENTO_M:
+            distancia += abs(y - y_ref)
+            y_ref = y
+        amostras.append({"t": ponto["t"], "y": y, "d": distancia})
+    return amostras
+
+def velocidade_maxima_de(amostras_fase):
+    """amostras_fase: lista de {"t","y","d"} (ver amostras_fase_de_trajetoria). Maior |velocidade| do pescoço, em m/s:
+    delta y / delta t entre cada amostra e a mais antiga que ainda está dentro de JANELA_VELOCIDADE_S (a mesma ideia do
+    _calcular_vel do LidarSub). Ignora as amostras sem pelo menos metade da janela de histórico (início da gravação, ou
+    o corpo acabou de voltar depois de uma falha), porque aí uma amostra com ruído dava velocidades absurdas."""
+    maxima = None
+    i_ref = 0
+    for i, a in enumerate(amostras_fase):
+        while a["t"] - amostras_fase[i_ref]["t"] > JANELA_VELOCIDADE_S:
+            i_ref += 1
+        delta_tempo = a["t"] - amostras_fase[i_ref]["t"]
+        if delta_tempo < JANELA_VELOCIDADE_S / 2:
+            continue
+        v = abs((a["y"] - amostras_fase[i_ref]["y"]) / delta_tempo)
+        if maxima is None or v > maxima:
+            maxima = v
+    return maxima
+
 
 def contar_passos(amostras_kp, t_ini, t_fim, ao_vivo=False):
     """amostras_kp: lista de {"t","zd","ze"} do ZedSub (z do tornozelo direito/esquerdo em m, None se não finito).
@@ -186,17 +223,22 @@ def contar_passos(amostras_kp, t_ini, t_fim, ao_vivo=False):
     return passos
 
 
-def calcular_resultado_final(amostras_lidar, amostras_kp=None):
-    """amostras_lidar: lista de {"t","y","v","a","d"} (t absoluto em s; y em m; v em m/s).
-    amostras_kp: lista de {"t","zd","ze"} do ZedSub (para os passos)."""
+def calcular_resultado_final(amostras_lidar, amostras_kp=None, lista_trajetoria=None):
+    """amostras_lidar: substituida por amostras_fase, deixa de ser usada (a velocidade máxima também vem do pescoço); fica para não mexer na chamada do terminar().
+    amostras_kp: lista de {"t","zd","ze"} do ZedSub (para os passos).
+    lista_trajetoria: lista de {"t","x","z","dz","fase"} do Orquestrador (pescoço da ZED; dá as fases e a distância)."""
     resultado = {campo: None for campo in CAMPOS_RESULTADO_FINAL}
-    if len(amostras_lidar) >= 2:
-        resultado["velocidade_maxima"] = round(max(abs(a["v"]) for a in amostras_lidar), 3)
+    #Fases e distância vêm do pescoço da ZED; O LiDAR sai de cima da pessoa e lê a parede, o que inventava fases e distância
+    amostras_fase = amostras_fase_de_trajetoria(lista_trajetoria or [])
+    if len(amostras_fase) >= 2:
         #Novos resultados devem mostrar na caixa do resultado final
-        resultado["distancia_total_m"] = round(amostras_lidar[-1]["d"], 3)
+        resultado["distancia_total_m"] = round(amostras_fase[-1]["d"], 3)
+        velocidade_maxima = velocidade_maxima_de(amostras_fase)
+        if velocidade_maxima is not None:
+            resultado["velocidade_maxima"] = round(velocidade_maxima, 3)
 
         #Fases: os tempos contam só durante o movimento (início do movimento -> fim do movimento)
-        fases = detetar_fases(amostras_lidar)
+        fases = detetar_fases(amostras_fase)
         if fases["t_ini"] is not None and fases["t_fim"] is not None:
             resultado["tempo_total_s"] = round(fases["t_fim"] - fases["t_ini"], 3)
             if amostras_kp:
@@ -299,7 +341,7 @@ class Orquestrador:
         self.lidar.parar_gravacao()
         self.zed.parar_gravacao()
         # A tentativa fica em memória nos subs (lista_temp) até guardar_resultado.
-        self.resultado_final = calcular_resultado_final(self.lidar.get_amostras(), self.zed.get_amostras_kp())
+        self.resultado_final = calcular_resultado_final(self.lidar.get_amostras(), self.zed.get_amostras_kp(), self.lista_trajetoria)
         self.fase_atual = "Fim"
         self.estado = "terminado"
         return True
@@ -327,7 +369,7 @@ class Orquestrador:
         
     def atualizar_fase(self):
         """Chamado pelo emissor enquanto a_gravar. Devolve True se a fase mudou."""
-        nova = fase_atual_de(self.lidar.get_amostras())
+        nova = fase_atual_de(amostras_fase_de_trajetoria(self.lista_trajetoria))
         if nova == self.fase_atual:
             return False
         self.fase_atual = nova
@@ -336,7 +378,7 @@ class Orquestrador:
     def passos_ao_vivo(self):
         """Chamado pelo emissor enquanto a_gravar. Devolve (passos, cadencia) desde o início do movimento até agora.
         passos: 0 antes de começar. cadencia (passos/min): None até passarem T_MIN_CADENCIA_S."""
-        fases = detetar_fases(self.lidar.get_amostras())
+        fases = detetar_fases(amostras_fase_de_trajetoria(self.lista_trajetoria))
         if fases["t_ini"] is None:
             return 0, None
         agora = time.time()
