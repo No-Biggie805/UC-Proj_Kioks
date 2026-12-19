@@ -57,6 +57,11 @@ COBERTURA_MIN_PASSOS = 0.5        # fração mínima de frames com os dois torno
 T_MIN_CADENCIA_S = 2.0            # a cadência ao vivo só aparece depois de tanto tempo desde o início do movimento (antes, 1 passo dava valores absurdos
 INDICE_PESCOCO = 1                # BODY_18: 1 = NECK; é o ponto da trajetória (vista superior)
 JANELA_VELOCIDADE_S = 0.5         # mesma janela do _calcular_vel do LidarSub
+SAIDA_VIRAGEM_M = 0.3            # a viragem só acaba quando o pescoço recua isto a partir do ponto mais afastado (maior que BANDA_VIRAGEM_M: histerese, o ruído em B é de ±8 cm)
+PERTO_ORIGEM_M = 0.50             # o "Fim" só conta com o pescoço a esta distância (ou menos) do ponto inicial
+ORDEM_FASES = ("Início", "Ida", "Mudança de direção", "Volta", "Fim")   # as fases só avançam, nunca recuam
+MARGEM_INICIO_RECUO_M = 0.05      # o recuo conta como começado no último instante em que o pescoço ainda estava pelo menos isto acima do nível onde cruzou SAIDA_VIRAGEM_M
+V_PARADO_FIM_M_S = 0.3            # o pescoço conta como parado abaixo desta velocidade (janela JANELA_VELOCIDADE_S); a deriva lenta depois de parar não adia o Fim
 
 _FORMATOS_PIL = {"jpeg": "JPEG", "webp": "WEBP"}
 PASTA_TENTATIVAS = "tentativas_csv"   # relativa à pasta onde o uvicorn corre (python_implement/)
@@ -88,8 +93,9 @@ def detetar_fases(amostras_lidar):
         t_pausa_ini : a pessoa chega junto ao ponto mais afastado e lá fica pelo menos T_MIN_PAUSA_S
         t_pausa_fim : a pessoa sai dessa banda (None se ainda lá está)
         t_fim       : primeiro instante em que "d" atinge o valor final (último movimento até agora)
+        t_pausa_fim : a pessoa recua SAIDA_VIRAGEM_M a partir do ponto mais afastado (None se ainda não recuou)
     """
-    fases = {"t_ini": None, "t_pausa_ini": None, "t_pausa_fim": None, "t_fim": None}
+    fases = {"t_ini": None, "t_pausa_ini": None, "t_pausa_fim": None, "t_fim": None, "y0": None}
     n = len(amostras_lidar)
     if n < 2:
         return fases
@@ -107,6 +113,7 @@ def detetar_fases(amostras_lidar):
     # Ponto inicial: média das amostras antes do movimento (a pessoa está parada)
     antes = [a["y"] for a in amostras_lidar if a["t"] < fases["t_ini"]]
     y0 = sum(antes) / len(antes) if antes else amostras_lidar[0]["y"]
+    fases["y0"] = y0
 
     # Ponto mais afastado do ponto inicial, a partir do início do movimento
     i_ext = max((i for i in range(n) if amostras_lidar[i]["t"] >= fases["t_ini"]),
@@ -125,8 +132,36 @@ def detetar_fases(amostras_lidar):
 
     if amostras_lidar[i_b]["t"] - amostras_lidar[i_a]["t"] >= T_MIN_PAUSA_S:
         fases["t_pausa_ini"] = amostras_lidar[i_a]["t"]
-        if i_b < n - 1:                 # já saiu da banda; senão a pausa ainda decorre
-            fases["t_pausa_fim"] = amostras_lidar[i_b]["t"]
+        # if i_b < n - 1:                 # já saiu da banda; senão a pausa ainda decorre
+        #     fases["t_pausa_fim"] = amostras_lidar[i_b]["t"]
+        
+        # A pausa só acaba quando o pescoço recua SAIDA_VIRAGEM_M a partir do extremo (e não ao sair da banda de entrada, que o ruído em B ultrapassa)
+        saida = min(SAIDA_VIRAGEM_M, 0.5 * abs(y_ext - y0))   # o limite de metade da distância evita que distâncias alvo curtas nunca saiam da viragem
+        sentido = 1 if y_ext >= y0 else -1
+        for k in range(i_a, n):
+            if sentido * (y_ext - amostras_lidar[k]["y"]) >= saida:
+                #opção A: no turnaround_s
+                # fases["t_pausa_fim"] = amostras_lidar[k]["t"]
+
+                #Opção B: O pescoço já recuou `saida`; o início do recuo é o último instante antes de k em que ainda estava `margem` acima do nível de k
+                margem = min(MARGEM_INICIO_RECUO_M, saida / 2)
+                j = k
+                while j > i_a and sentido * (amostras_lidar[j]["y"] - amostras_lidar[k]["y"]) < margem:
+                    j -= 1
+                fases["t_pausa_fim"] = amostras_lidar[j]["t"]
+                break
+            # O t_fim vem da velocidade, não do "d": o "d" só sobe em degraus de LIMIAR_MOVIMENTO_M e a deriva lenta depois de parar (004) adiava-o
+            if fases["t_pausa_fim"] is not None:
+                fases["t_fim"] = fases["t_pausa_fim"]
+                i_ref = 0
+                for a in amostras_lidar:
+                    while a["t"] - amostras_lidar[i_ref]["t"] > JANELA_VELOCIDADE_S:
+                        i_ref += 1
+                    if a["t"] < fases["t_pausa_fim"]:
+                        continue
+                    delta_tempo = a["t"] - amostras_lidar[i_ref]["t"]
+                    if delta_tempo >= JANELA_VELOCIDADE_S / 2 and abs(a["y"] - amostras_lidar[i_ref]["y"]) / delta_tempo >= V_PARADO_FIM_M_S:
+                        fases["t_fim"] = a["t"]
     return fases
 
 
@@ -140,7 +175,9 @@ def fase_atual_de(amostras_lidar):
     if fases["t_pausa_fim"] is None:
         return "Mudança de direção"
     #"d" fica constante durante a pausa, por isso só há Fim se já houve movimento depois da pausa
-    if fases["t_fim"] > fases["t_pausa_fim"] and amostras_lidar[-1]["t"] - fases["t_fim"] >= T_PARADO_FIM_S:
+    # if fases["t_fim"] > fases["t_pausa_fim"] and amostras_lidar[-1]["t"] - fases["t_fim"] >= T_PARADO_FIM_S:
+    perto_da_origem = abs(amostras_lidar[-1]["y"] - fases["y0"]) <= PERTO_ORIGEM_M
+    if perto_da_origem and fases["t_fim"] > fases["t_pausa_fim"] and amostras_lidar[-1]["t"] - fases["t_fim"] >= T_PARADO_FIM_S:
         return "Fim"
     return "Volta"
 
@@ -372,6 +409,8 @@ class Orquestrador:
         nova = fase_atual_de(amostras_fase_de_trajetoria(self.lista_trajetoria))
         if nova == self.fase_atual:
             return False
+        if self.fase_atual in ORDEM_FASES and ORDEM_FASES.index(nova) < ORDEM_FASES.index(self.fase_atual):
+            return False   # as fases só avançam
         self.fase_atual = nova
         return True
     
