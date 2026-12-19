@@ -1,4 +1,4 @@
-import type { EstadoLigacao, MensagemEstado } from '../protocolo'
+import type { Comando, EstadoLigacao, MensagemEstado } from '../protocolo'
 import { URL_SERVIDOR } from '../protocolo'
 
 const TEXTO_LIGACAO: Record<EstadoLigacao, string> = {
@@ -10,9 +10,11 @@ const TEXTO_LIGACAO: Record<EstadoLigacao, string> = {
 interface Props {
   ligacao: EstadoLigacao
   estado: MensagemEstado | null
+  controlosAtivos: boolean
+  enviar: (comando: Comando) => void
 }
 
-export function Cabecalho({ ligacao, estado }: Props) {
+export function Cabecalho({ ligacao, estado , controlosAtivos, enviar}: Props) {
   return (
     <header className="cabecalho">
       <div className="cabecalho-titulo">
@@ -32,11 +34,13 @@ export function Cabecalho({ ligacao, estado }: Props) {
             </span>
             <div className="utilizador-texto">
               <strong>Utilizador</strong>
-              <span>ID: U001</span>
+              <span>ID: {estado?.utilizador_id ?? '-'}</span>
             </div>
           </div>
-          <button type="button" className="botao-contorno">
-            Novo Utilizador
+          <button type="button" className = "botao-contorno"
+            onClick={() => enviar({tipo: 'novo_utilizador'})}
+            disabled={!controlosAtivos || estado?.estado_tentativa !== 'parado'}
+            >
           </button>
         </div>
 

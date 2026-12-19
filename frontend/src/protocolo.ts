@@ -13,6 +13,7 @@ export type EstadoLigacao = 'a_ligar' | 'ligada' | 'desligada'
 
 export interface MensagemEstado {
   tipo: 'estado'
+  utilizador_id: string
   estado_tentativa: EstadoTentativa
   zed_ligada: boolean
   sensor_ligado: boolean
@@ -99,6 +100,7 @@ export type MensagemServidor =
 
 export type Comando =
   | { tipo: 'distancia_alvo'; distancia_alvo_m: number }
+  | { tipo: 'novo_utilizador'}
   | { tipo: 'iniciar' }
   | { tipo: 'terminar' }
   | { tipo: 'guardar_resultado' }

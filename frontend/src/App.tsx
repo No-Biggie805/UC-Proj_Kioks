@@ -24,7 +24,7 @@ export default function App() {
   return (
     <div className="pagina">
       <div className="conteudo">
-        <Cabecalho ligacao={ligacao} estado={estado} />
+        <Cabecalho ligacao={ligacao} estado={estado} controlosAtivos={controlosAtivos} enviar={enviar}/>
 
         <main className="grelha">
           {/* Linha 1 — visão de câmara */}

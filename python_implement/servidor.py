@@ -65,6 +65,7 @@ V_PARADO_FIM_M_S = 0.3            # o pescoço conta como parado abaixo desta ve
 
 _FORMATOS_PIL = {"jpeg": "JPEG", "webp": "WEBP"}
 PASTA_TENTATIVAS = "tentativas_csv"   # relativa à pasta onde o uvicorn corre (python_implement/)
+UTILIZADOR_INICIAL = "U001"           # ID do utilizador ativo ao arrancar o servidor
 
 # Comandos da página que o motor aceita mas ainda ignora (pausar não é prioridade).
 COMANDOS_IGNORADOS = {"pausar", "retomar"}
@@ -295,14 +296,23 @@ def calcular_resultado_final(amostras_lidar, amostras_kp=None, lista_trajetoria=
                                         and resultado["passos"] > 0)
     return resultado
 
-def caminhos_proxima_tentativa():
+def proximo_utilizador_id(utilizador_atual):
+    """Devolve o ID seguinte (U002, U003, ...): o maior número de utilizador que aparece nos nomes dos CSV
+    em PASTA_TENTATIVAS, ou o do utilizador_atual (que pode ainda não ter CSV), mais 1."""
+    os.makedirs(PASTA_TENTATIVAS, exist_ok=True)
+    padrao = re.compile(r"tentativa_\d{4}-\d{2}-\d{2}_U(\d+)_\d+_(?:lidar|zed|trajetoria)\.csv$")
+    numeros = [int(m.group(1)) for nome in os.listdir(PASTA_TENTATIVAS) if (m := padrao.match(nome))]
+    numeros.append(int(utilizador_atual[1:]))
+    return f"U{max(numeros) + 1:03d}"
+
+def caminhos_proxima_tentativa(utilizador_id):
     """Devolve (caminho_lidar, caminho_zed) com a data de hoje e o contador seguinte.
-    O contador é o maior número já existente na pasta para o dia de hoje, mais 1."""
+    O contador é o maior número já existente na pasta para o dia de hoje, mais 1. Para além disso passará agora a receber o UID"""
     os.makedirs(PASTA_TENTATIVAS, exist_ok=True)
     data_hoje = time.strftime("%Y-%m-%d")
-    padrao = re.compile(rf"tentativa_{data_hoje}_(\d+)_(?:lidar|zed|trajetoria)\.csv$")
+    padrao = re.compile(rf"tentativa_{data_hoje}_{utilizador_id}_(\d+)_(?:lidar|zed|trajetoria)\.csv$")
     numeros = [int(m.group(1)) for nome in os.listdir(PASTA_TENTATIVAS) if (m := padrao.match(nome))]
-    base = f"tentativa_{data_hoje}_{max(numeros, default=0) + 1:03d}"
+    base = f"tentativa_{data_hoje}_{utilizador_id}_{max(numeros, default=0) + 1:03d}"
     return (os.path.join(PASTA_TENTATIVAS, f"{base}_lidar.csv"),
             os.path.join(PASTA_TENTATIVAS, f"{base}_zed.csv"),
             os.path.join(PASTA_TENTATIVAS, f"{base}_trajetoria.csv"))
@@ -321,6 +331,7 @@ class Orquestrador:
         self.zed = zed
         self.estado = "parado"        # parado | a_gravar | terminado  (em_pausa fica por implementar)
         self.distancia_alvo_m = DISTANCIA_ALVO_PADRAO_M
+        self.utilizador_id = UTILIZADOR_INICIAL
         self.resultado_final = None   # dict preenchido em terminar(), apagado em guardar_resultado()
         self.fase_atual = None        # Início | Ida | Mudança de direção | Volta | Fim; None quando parado
         self.lista_trajetoria = []    # pontos enviados na mensagem 'trajetoria' ({"t","x","z","dz","fase"}), para o tentativa_trajetoria.csv
@@ -330,13 +341,13 @@ class Orquestrador:
             "tipo": "estado",
             "estado_tentativa": self.estado,
             "fase_atual": self.fase_atual,
+            "utilizador_id": self.utilizador_id,
             #Anteriormente a ter sempre a true, agora os sensores têm verificação de estado.
             "zed_ligada": self.zed.esta_ligada(),
             "sensor_ligado": self.lidar.esta_ligado(),
         }
 
     # Cada comando devolve True se o estado mudou, False se foi rejeitado.
-
     def definir_distancia_alvo(self, valor_m):
         """Só antes de começar o teste. Não muda o estado."""
         if self.estado == "a_gravar":
@@ -348,6 +359,13 @@ class Orquestrador:
         if valor <= 0:
             return False
         self.distancia_alvo_m = valor
+        return True
+    
+    def novo_utilizador(self):
+        """Só em parado: em terminado há uma tentativa por guardar, que ficaria com o ID errado."""
+        if self.estado != "parado":
+            return False
+        self.utilizador_id = proximo_utilizador_id(self.utilizador_id)
         return True
 
     def iniciar(self):
@@ -386,7 +404,7 @@ class Orquestrador:
     def guardar_resultado(self):
         if self.estado != "terminado":
             return False
-        caminho_lidar, caminho_zed, caminho_trajetoria = caminhos_proxima_tentativa()
+        caminho_lidar, caminho_zed, caminho_trajetoria = caminhos_proxima_tentativa(self.utilizador_id)
         self.guardar_csv_trajetoria(caminho_trajetoria)
         self.lidar.guardar_csv(caminho_lidar)
         self.zed.guardar_csv(caminho_zed)
@@ -600,6 +618,8 @@ async def tratar_comando(app, mensagem):
         mudou = orq.terminar()
     elif tipo == "guardar_resultado":
         mudou = orq.guardar_resultado()
+    elif tipo == "novo_utilizador":
+        mudou = orq.novo_utilizador()
     elif tipo == "distancia_alvo":
         aceite = orq.definir_distancia_alvo(mensagem.get("distancia_alvo_m"))
         print(f"distancia_alvo -> {orq.distancia_alvo_m} m ({'aceite' if aceite else 'rejeitada'})")

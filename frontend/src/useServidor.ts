@@ -37,6 +37,7 @@ export function useServidor(
   const trajetoriaRef = useRef<PontoTrajetoria[]>([])
   const desenhoAgendado = useRef<number | null>(null)
   const estadoAnterior = useRef<EstadoTentativa | null>(null)
+  const utilizadorAnterior = useRef<string | null>(null)
   // Só interessa a última pose: não há histórico.
   const poseRef = useRef<MensagemPose | null>(null)
   const poseAgendada = useRef<number | null>(null)
@@ -76,6 +77,11 @@ export function useServidor(
         case 'estado':
           // O estado nunca é assumido pela página: vem sempre do servidor.
           setEstado(mensagem)
+          if (utilizadorAnterior.current !== null && mensagem.utilizador_id !== utilizadorAnterior.current) {
+            limparSeries()
+            setResultado(null)
+          }
+          utilizadorAnterior.current = mensagem.utilizador_id
           if (mensagem.estado_tentativa === 'a_gravar' && estadoAnterior.current !== 'a_gravar') {
             limparSeries()
             setResultado(null)
@@ -148,6 +154,7 @@ export function useServidor(
         // Os botões só voltam a ativar quando chegar a mensagem `estado`.
         setEstado(null)
         estadoAnterior.current = null
+        utilizadorAnterior.current = null
         setTemImagem(false)
         setTemImagemProfundidade(false)
       }
