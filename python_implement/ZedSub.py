@@ -61,6 +61,8 @@ class ZedSub:
         #A câmara às vezes falha à 1.ª tentativa (reconectar o USB resolve): tenta N_TENTATIVAS_ABRIR vezes antes de desistir
         for tentativa in range(self.N_TENTATIVAS_ABRIR):
             self.status = self.zed.open(self.init_params)
+
+            #Ativar a camera se o status der sucesso! Nota que este é quando tenta conectar aciona numero de tentativas
             if self.status <= sl.ERROR_CODE.SUCCESS:
                 break
             print(f"ZED open() tentativa {tentativa + 1}/{self.N_TENTATIVAS_ABRIR}: {self.status!r}")
@@ -68,16 +70,19 @@ class ZedSub:
             time.sleep(2)
         
         if self.status > sl.ERROR_CODE.SUCCESS:
-            # print(f"Erro ao abrir a câmara: {repr(self.status)}")
             self.zed.close()
             if not esperar_camara:
                 raise ConnectionError(f"Erro ao abrir a câmara: {repr(self.status)}") # Este erro vai parecer um erro de prompt, mas é mesmo de conecção
-            raise ConnectionError(f"ZED não abriu ({self.status!r}); o servidor arranca na mesma e a _read_loop vai tentar reabrir") # Este erro vai parecer um erro de prompt, mas é mesmo de conecção
-            # return
+            print(f"ZED não abriu ({self.status!r}); o servidor arranca na mesma e a _read_loop vai tentar reabrir") # Este erro vai parecer um erro de prompt, mas é mesmo de conecção
         
         #Ativar a camera se o status deu sucesso
         if self.status <= sl.ERROR_CODE.SUCCESS:
-            self._ativar_tracking()
+            try:
+                self._ativar_tracking()
+            except ConnectionError as e: 
+                if not esperar_camara: #Se acabou as tentativas acabarem ou mesmo depois de ter sucedido, deixou novamente.
+                    raise
+                print(f"Erro ao abrir a câmara: {e}")
 
         self.running = True
         self.a_gravar = False
@@ -248,11 +253,16 @@ class ZedSub:
                         self.lista_kp.append({"t":time.time(), "zd": None, "ze": None, "pd": None, "pe": None, "pn": None})
                         #TEMPORARIO: pode vir a ficar comentado. Até ver maneira de conseguir um tracking mais accurate e quando existir mecanismo de seguir o utilizador. Isso pode incluir os parâmetros da página tbm.
             else:
-                #quando grab falha (ex: câmera desliga), isto evita o ciclo de rodar em pausa:
-                time.sleep(0.01)
                 #Quando falha o grab, pode ser derivado a perder a conexão da câmera. Para isso vai se aguardar até voltar a estabelecer a conexão
                 if time.monotonic() - self.t_ultimo_sucesso > self.TIMEOUT_REABRIR_S:
-                    self._reabrir_camara()
+                    try:
+                        self._reabrir_camara()
+                    except Exception as e:
+                        print(f"Abrir a camera falhou: {e}")
+                        self.t_ultimo_sucesso = time.monotonic()
+
+                #quando grab falha (ex: câmera desliga), isto evita o ciclo de rodar em pausa:
+                time.sleep(0.01)
                 
                 
             if self.a_gravar: #Se for verdadeiro

@@ -625,7 +625,7 @@ async def tratar_comando(app, mensagem):
 # --------------------------------------------------------------------------
 @asynccontextmanager
 async def ciclo_de_vida(app):
-    zed = ZedSub()                 # pode levantar ConnectionError
+    zed = ZedSub(esperar_camara=True)                 # pode levantar ConnectionError
     try:
         lidar = LidarSub()         # pode levantar serial.SerialException
     except Exception:
