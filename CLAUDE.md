@@ -23,6 +23,12 @@ ZedSub(esperar_camara=True) (usado em servidor.py): se o open() ou o _ativar_tra
 - `frontend/vite.config.ts`: o dev server só escuta em `127.0.0.1`; para expor à rede definir `HOST_DEV=0.0.0.0`. Vite tem de ser ≥ 6.4.6 (CVE-2026-140097).
 - `Orquestrador.iniciar()` recusa (só print no terminal) quando `zed_ligada` ou `sensor_ligado` é `False`.
 
+# Relatório:
+- Perguntas sobre o relatório: usar o resto da arquitetura do projeto para consulta.
+- Regras de estrutura da escola (IPCA): consultar `Documentos/guia-relatorio-desenvolvimento.md` no Project (checklist condensada do `IPCA-GuiaElabRel.pdf`). O PDF completo só se for preciso confirmar algo.
+- Dar o conteúdo em linguagem natural (PT-PT, registo de conversa), sem converter para registo formal salvo pedido. Indicar à parte onde encaixa na estrutura e que armadilhas do guia se aplicam.
+- A estrutura do texto é decidida pelo aluno. Usar o guia como verificação, não como molde.
+
 ## Como trabalhar comigo
 
 - **Modo vibe-coded (desde 10/12/2026):** implementa as tarefas por completo, sem esqueletos `# ___` nem perguntas socráticas. Prazo da professora: final da semana de 14/12/2026.
