@@ -24,18 +24,28 @@ ZedSub(esperar_camara=True) (usado em servidor.py): se o open() ou o _ativar_tra
 - `Orquestrador.iniciar()` recusa (só print no terminal) quando `zed_ligada` ou `sensor_ligado` é `False`.
 
 # Relatório:
-- Perguntas sobre o relatório: usar o resto da arquitetura do projeto para consulta.
-- Regras de estrutura da escola (IPCA): consultar `Documentos/guia-relatorio-desenvolvimento.md` no Project (checklist condensada do `IPCA-GuiaElabRel.pdf`). O PDF completo só se for preciso confirmar algo.
-- Dar o conteúdo em linguagem natural (PT-PT, registo de conversa), sem converter para registo formal salvo pedido. Indicar à parte onde encaixa na estrutura e que armadilhas do guia se aplicam.
-- A estrutura do texto é decidida pelo aluno. Usar o guia como verificação, não como molde.
+Em escrita desde 23/12/2026. O texto é meu; o modo vibe-coded aplica-se só ao código.
+O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
+## Desenvolvimento (estrutura provisória)
+- Cap. 0 (por definir): T-Test e parte que não é código.
+- Cap. 1: LiDAR + Raspberry Pi + `window.py`: leitura do TF02-Pro, Tkinter, Matplotlib, blit, velocidade/aceleração (2 pontos → N = 5), tentativas.
+- Cap. 2: passagem do Raspberry Pi para o portátil (o SDK da ZED exige GPU NVIDIA) → ZED (`Zed-cli.py`, resumido, mas com `grab()`, profundidade e thread) → `LidarSub`/`ZedSub` (janela de 0,5 s) → `teste_motor.py` → App fina.
+- Cap. 3 (mais compacto): App fina → `servidor.py` + página; body tracking, fases e passos.
+- Testes e resultados (CSVs, offset da ZED, ICC/Bland-Altman): sítio por decidir.
+## Ao ajudar
+- Antes de rever, consultar os apontamentos do relatório na memória do Project.
+- Se for para rever texto que não está na conversa, lembra-me: "Manda o capítulo". Só o capítulo em causa, não o relatório inteiro.
+- Depois de rever um capítulo, atualizar os apontamentos: o que tem, o que falta e o que corrigir.
+- Confirmar factos no código. Para o relatório, `deprecated/` é fonte válida (histórico).
+- Guia IPCA: `Documentos/guia-relatorio-desenvolvimento.md` no Project, como verificação e não como molde. O PDF completo só para confirmar algo. A estrutura é decidida por mim.
+- PT-PT em registo de conversa, sem formalizar salvo pedido. Indicar à parte onde encaixa e as armadilhas do guia.
+- Distinguir o que foi medido do que é cálculo.
 
 ## Como trabalhar comigo
-
-- **Modo vibe-coded (desde 10/12/2026):** implementa as tarefas por completo, sem esqueletos `# ___` nem perguntas socráticas. Prazo da professora: final da semana de 14/12/2026.
 - **Preservar o código existente:** muda só o necessário. Mantém os nomes, os comentários e o estilo que já lá estão (português, `lista_temp`, chaves `"t"`/`"y"`/`"v"`/`"a"`). O código novo segue o mesmo estilo. Não reformates nem refactores o que já funciona.
-- **Avisos antes de mexer:** se encontrares um bug ou algo que pareça não intencional (por exemplo, indentação suspeita), diz-me antes de corrigir. Adicionalmente, específico ao CLAUDE.md, se o encontrares desatualizado, podes-mo informar, junto com as sugestões.
+- **Avisos antes de mexer:** se encontrares um bug ou algo que pareça não intencional (por exemplo, indentação suspeita), diz-me antes de corrigir. Adicionalmente, específico ao CLAUDE.md, se o encontrares desatualizado, podes-mo informar, junto com as sugestões. Também para o projeto.
 - **Uma pergunta de cada vez:** quando precisares de uma decisão minha, termina a mensagem com uma pergunta direta e fechada.
 - **Nomes explícitos:** ao explicar, usa os nomes das variáveis e dos métodos em vez de pronomes vagos ("isto", "ambas").
 - **Hardware real:** o TF02-Pro e a ZED 2i estão disponíveis para testar. Testes com hardware real são o padrão; só uso mocks para testar o parsing de dados.
 - **Adicionar as Alterações:** Para fazer as alterações no github gostaria de ser eu a tratar disso, podes deixar o conteúdo alterado como artefacto, ou direto no prompt, se for melhor.
-- Exceção acordada: teste_escolher_corpo.py usa corpos sintéticos enquanto não há segunda pessoa para testar com a câmara.
+- **Exceção acordada**: teste_escolher_corpo.py usa corpos sintéticos enquanto não há segunda pessoa para testar com a câmara.
