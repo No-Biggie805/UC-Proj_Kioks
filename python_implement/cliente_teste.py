@@ -42,7 +42,7 @@ async def main():
         await asyncio.sleep(2)
         await enviar(ws, tipo="distancia_alvo", distancia_alvo_m=5.0)
         await enviar(ws, tipo="iniciar")
-        await asyncio.sleep(5)
+        await asyncio.sleep(30) #A gravar aqui
         await enviar(ws, tipo="terminar")
         await asyncio.sleep(1)
         await enviar(ws, tipo="guardar_resultado")
