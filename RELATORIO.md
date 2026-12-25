@@ -1,0 +1,17 @@
+# Relatório
+Em escrita desde 23/12/2026. O texto é meu; o modo vibe-coded aplica-se só ao código.
+O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
+## Desenvolvimento (estrutura provisória)
+- Cap. 0 (por definir): T-Test e parte que não é código.
+- Cap. 1: LiDAR + Raspberry Pi + `window.py`: leitura do TF02-Pro, Tkinter, Matplotlib, blit, velocidade/aceleração (2 pontos → N = 5), tentativas.
+- Cap. 2: passagem do Raspberry Pi para o portátil (o SDK da ZED exige GPU NVIDIA) → ZED (`Zed-cli.py`, resumido, mas com `grab()`, profundidade e thread) → `LidarSub`/`ZedSub` (janela de 0,5 s) → `teste_motor.py` → App fina.
+- Cap. 3 (mais compacto): App fina → `servidor.py` + página; body tracking, fases e passos.
+- Testes e resultados (CSVs, offset da ZED, ICC/Bland-Altman): sítio por decidir.
+## Ao ajudar
+- Antes de rever, consultar os apontamentos do relatório na memória do Project.
+- Se for para rever texto que não está na conversa, lembra-me: "Manda o capítulo". Só o capítulo em causa, não o relatório inteiro.
+- Depois de rever um capítulo, atualizar os apontamentos: o que tem, o que falta e o que corrigir.
+- Confirmar factos no código. Para o relatório, `deprecated/` é fonte válida (histórico): abrir só o ficheiro que o capítulo em causa precisa.
+- Guia IPCA: `Documentos/guia-relatorio-desenvolvimento.md` no Project, como verificação e não como molde. O PDF completo só para confirmar algo. A estrutura é decidida por mim.
+- PT-PT em registo de conversa, sem formalizar salvo pedido. Indicar à parte onde encaixa e as armadilhas do guia.
+- Distinguir o que foi medido do que é cálculo.

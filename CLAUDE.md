@@ -23,23 +23,11 @@ ZedSub(esperar_camara=True) (usado em servidor.py): se o open() ou o _ativar_tra
 - `frontend/vite.config.ts`: o dev server só escuta em `127.0.0.1`; para expor à rede definir `HOST_DEV=0.0.0.0`. Vite tem de ser ≥ 6.4.6 (CVE-2026-140097).
 - `Orquestrador.iniciar()` recusa (só print no terminal) quando `zed_ligada` ou `sensor_ligado` é `False`.
 
-# Relatório:
-Em escrita desde 23/12/2026. O texto é meu; o modo vibe-coded aplica-se só ao código.
-O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
-## Desenvolvimento (estrutura provisória)
-- Cap. 0 (por definir): T-Test e parte que não é código.
-- Cap. 1: LiDAR + Raspberry Pi + `window.py`: leitura do TF02-Pro, Tkinter, Matplotlib, blit, velocidade/aceleração (2 pontos → N = 5), tentativas.
-- Cap. 2: passagem do Raspberry Pi para o portátil (o SDK da ZED exige GPU NVIDIA) → ZED (`Zed-cli.py`, resumido, mas com `grab()`, profundidade e thread) → `LidarSub`/`ZedSub` (janela de 0,5 s) → `teste_motor.py` → App fina.
-- Cap. 3 (mais compacto): App fina → `servidor.py` + página; body tracking, fases e passos.
-- Testes e resultados (CSVs, offset da ZED, ICC/Bland-Altman): sítio por decidir.
-## Ao ajudar
-- Antes de rever, consultar os apontamentos do relatório na memória do Project.
-- Se for para rever texto que não está na conversa, lembra-me: "Manda o capítulo". Só o capítulo em causa, não o relatório inteiro.
-- Depois de rever um capítulo, atualizar os apontamentos: o que tem, o que falta e o que corrigir.
-- Confirmar factos no código. Para o relatório, `deprecated/` é fonte válida (histórico).
-- Guia IPCA: `Documentos/guia-relatorio-desenvolvimento.md` no Project, como verificação e não como molde. O PDF completo só para confirmar algo. A estrutura é decidida por mim.
-- PT-PT em registo de conversa, sem formalizar salvo pedido. Indicar à parte onde encaixa e as armadilhas do guia.
-- Distinguir o que foi medido do que é cálculo.
+## Poupar contexto
+- Não abrir sem eu pedir: `deprecated/`, `*.bak`, `ZED_2i-Camera/`, `Notas/`, `__pycache__/`, `tentativas_csv/`, `package-lock.json`, PDF/DOCX/XLSX em `Documentos/`.
+- `servidor.py` e `ZedSub.py` são grandes: procurar primeiro o nome da função/constante e ler só esse bloco.
+- CSVs e logs: ver o cabeçalho e algumas linhas, nunca o ficheiro inteiro.
+- Relatório: as regras estão em `RELATORIO.md`; ler só quando o pedido for sobre o relatório.
 
 ## Como trabalhar comigo
 - **Preservar o código existente:** muda só o necessário. Mantém os nomes, os comentários e o estilo que já lá estão (português, `lista_temp`, chaves `"t"`/`"y"`/`"v"`/`"a"`). O código novo segue o mesmo estilo. Não reformates nem refactores o que já funciona.
