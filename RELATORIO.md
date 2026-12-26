@@ -15,3 +15,4 @@ O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
 - Guia IPCA: `Documentos/guia-relatorio-desenvolvimento.md` no Project, como verificação e não como molde. O PDF completo só para confirmar algo. A estrutura é decidida por mim.
 - PT-PT em registo de conversa, sem formalizar salvo pedido. Indicar à parte onde encaixa e as armadilhas do guia.
 - Distinguir o que foi medido do que é cálculo.
+- Se eu mantiver a minha versão contra uma sugestão, não voltar a insistir: fica como nota em aberto para revisão. Se for um erro de facto, avisar na mesma, uma vez. Normalmente aviso quando a nota estiver revista; se não o fizer, podes perguntar-me em que ponto está, uma vez, sem repetir a sugestão.
