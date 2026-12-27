@@ -7,6 +7,7 @@ O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
 - Cap. 2: passagem do Raspberry Pi para o portátil (o SDK da ZED exige GPU NVIDIA) → ZED (`Zed-cli.py`, resumido, mas com `grab()`, profundidade e thread) → `LidarSub`/`ZedSub` (janela de 0,5 s) → `teste_motor.py` → App fina.
 - Cap. 3 (mais compacto): App fina → `servidor.py` + página; body tracking, fases e passos.
 - Testes e resultados (CSVs, offset da ZED, ICC/Bland-Altman): sítio por decidir.
+- Figuras (formato geral, por agora em todos os capítulos): fotografias do programa em cada parte; um fluxograma no fim de cada capítulo.
 ## Ao ajudar
 - Antes de rever, consultar os apontamentos do relatório na memória do Project.
 - Se for para rever texto que não está na conversa, lembra-me: "Manda o capítulo". Só o capítulo em causa, não o relatório inteiro.
