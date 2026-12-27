@@ -17,3 +17,8 @@ O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
 - PT-PT em registo de conversa, sem formalizar salvo pedido. Indicar à parte onde encaixa e as armadilhas do guia.
 - Distinguir o que foi medido do que é cálculo.
 - Se eu mantiver a minha versão contra uma sugestão, não voltar a insistir: fica como nota em aberto para revisão. Se for um erro de facto, avisar na mesma, uma vez. Normalmente aviso quando a nota estiver revista; se não o fizer, podes perguntar-me em que ponto está, uma vez, sem repetir a sugestão.
+Código
+- Os ficheiros de código são fornecidos por mim dentro da conversa.
+- Se precisares de um ficheiro a que não tens acesso, diz qual é e para quê, e não avances até eu confirmar.
+- Se faltar contexto na conversa (estado dos capítulos, decisões tomadas), recorre à memória do projeto.
+- O conteúdo de um ficheiro nunca se reconstrói nem se supõe a partir da memória ou de resumos.
