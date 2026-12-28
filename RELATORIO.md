@@ -1,10 +1,10 @@
 # Relatório
-Em escrita desde 23/12/2026. O texto é meu; o modo vibe-coded aplica-se só ao código.
+Em escrita desde 23/12/2026. Entrega a 8/01/2027. O texto é meu; O modo vibe-coded aplica-se só ao código.
 O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
 ## Desenvolvimento (estrutura provisória)
-- Cap. 0 (por definir): T-Test e parte que não é código.
+- Cap. 0 (nome de trabalho, a pensar): T-Test, requisitos, parte que não é código e hardware, só o que cada peça é: LiDAR TF02-Pro, Raspberry Pi, portátil, ZED 2i e SDK (exige GPU NVIDIA).
 - Cap. 1: LiDAR + Raspberry Pi + `window.py`: leitura do TF02-Pro, Tkinter, Matplotlib, blit, velocidade/aceleração (2 pontos → N = 5), tentativas.
-- Cap. 2: passagem do Raspberry Pi para o portátil (o SDK da ZED exige GPU NVIDIA) → ZED (`Zed-cli.py`, resumido, mas com `grab()`, profundidade e thread) → `LidarSub`/`ZedSub` (janela de 0,5 s) → `teste_motor.py` → App fina.
+- Cap. 2: passagem do Raspberry Pi para o portátil (2–3 frases, a remeter para o requisito do cap. 0) → `Zed-cli.py`, resumido, mas com `open()`, `grab()`, profundidade e thread → `LidarSub`/`ZedSub` (janela de 0,5 s) → `teste_motor.py` → App fina. 
 - Cap. 3 (mais compacto): App fina → `servidor.py` + página; body tracking, fases e passos.
 - Testes e resultados (CSVs, offset da ZED, ICC/Bland-Altman): sítio por decidir.
 - Figuras (formato geral, por agora em todos os capítulos): fotografias do programa em cada parte; um fluxograma no fim de cada capítulo.
