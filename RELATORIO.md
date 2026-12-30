@@ -22,3 +22,10 @@ Código
 - Se precisares de um ficheiro a que não tens acesso, diz qual é e para quê, e não avances até eu confirmar.
 - Se faltar contexto na conversa (estado dos capítulos, decisões tomadas), recorre à memória do projeto.
 - O conteúdo de um ficheiro nunca se reconstrói nem se supõe a partir da memória ou de resumos.
+
+- Método de revisão:
+  - Não narrar código: explicar o objetivo, o funcionamento em linhas gerais e o porquê das decisões. Os nomes do código entram só como âncora.
+  - Um parágrafo responde a uma pergunta.
+  - Apontar o que cortar, mudar ou juntar, usando as minhas palavras, sem reescrever do zero.
+  - Só afirmar o que foi testado ou está no código; as razões das escolhas são minhas, perguntar em vez de inventar.
+  - Se eu estiver perdido, um passo de cada vez, com exemplo ou figura.
