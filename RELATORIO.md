@@ -4,8 +4,19 @@ O texto está em `Documentos/Anotacao_Projeto`, fora do repositório.
 ## Desenvolvimento (estrutura provisória)
 - Cap. 0 (nome de trabalho, a pensar): T-Test, requisitos, parte que não é código e hardware, só o que cada peça é: LiDAR TF02-Pro, Raspberry Pi, portátil, ZED 2i e SDK (exige GPU NVIDIA). No fim, esquema de ligações (há rascunho em Mermaid, por rever): confirmar fios do LiDAR e futuramente mudar para algo bonitinho.
 - Cap. 1: LiDAR + Raspberry Pi + `window.py`: leitura do TF02-Pro, Tkinter, Matplotlib, blit, velocidade/aceleração (2 pontos → N = 5), tentativas.
-- Cap. 2: passagem do Raspberry Pi para o portátil (2–3 frases, a remeter para o requisito do cap. 0) → `Zed-cli.py`, resumido, mas com `open()`, `grab()`, profundidade e thread → `LidarSub`/`ZedSub` (janela de 0,5 s) → `teste_motor.py` → App fina. 
-- Cap. 3 (mais compacto): App fina → `servidor.py` + página; body tracking, fases e passos.
+- Cap. 2, primeira parte:
+  - Passagem do Raspberry Pi para o portátil (2–3 frases, a remeter para o requisito do cap. 0).
+  - Zed-cli.py, resumido: open(), grab(), profundidade, thread, janela de 0,5 s, CSV. Ultima versão do Zed-cli no repositório, serve para isso.
+- Cap. 2, segunda parte (um checkpoint por ponto):
+  - Introdução: anuncia o caminho, sem datas.
+  - Arquitetura pretendida.
+  - LidarSub e ZedSub extraídos em separado: 04e074a, 8a94ca5, 3697ca4, 510d63b, 9a573ee (28–30/09).
+  - Integração base na App fina: 95474e9, 8b2cba3, 76fcb09, 47b10fc (02–12/10).
+  - Vista da câmara (fases 1a–1c), até entrar na App fina: 2e345f9, 4687765, 374b244, 607175d, 5eb711f, a483808, f0d65e5 (12–21/10).
+  - Ajustes: b029159, 11ad745, f74a1af (t0 e thread do LidarSub), fc87335, 74b59db (_velocidade/_aceleracao; confirmar se é a janela de 0,5 s no LidarSub) (22–30/10).
+  - Fecho: última versão em Tkinter, mostrada à prof (fotografia a partir de 74b59db), e fluxograma.
+- Cap. 3 (mais compacto): abre com a remoção do Tkinter/blitting (9e3f50c, ver se o ficheiro de teste é o teste_motor.py) → servidor.py + página; body tracking, fases e passos. Justificar o que desaparece.
+- Contratempos: tratar num chat à parte. Candidatos pela mensagem do commit: 1d9a993 (câmara não conecta), 76fcb09 (amostra que sobra), 11ad745 (grab_status duplicado). Fica só o que mudou uma decisão ou explica código que o leitor vê.
 - Testes e resultados (CSVs, offset da ZED, ICC/Bland-Altman): sítio por decidir.
 - Figuras (formato geral, por agora em todos os capítulos): fotografias do programa em cada parte; um fluxograma no fim de cada capítulo.
 ## Ao ajudar
